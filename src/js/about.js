@@ -1,0 +1,120 @@
+// About dialog + update check (GitHub Releases). The version comes from
+// package.json at build time (vite `define`), so every surface shows the same one.
+import { openUrl } from '@tauri-apps/plugin-opener';
+import { ipc } from './ipc.js';
+import { openModal } from './dialog.js';
+import { showError, showToast } from './toast.js';
+import logoUrl from '../assets/logo.png';
+
+/* global __APP_VERSION__ */
+export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
+const REPO = 'https://github.com/Nazca13/Lazy-Editor';
+
+function platformName() {
+  const ua = navigator.userAgent;
+  if (/Android/i.test(ua)) return 'Android';
+  if (/Mac/i.test(ua)) return 'macOS';
+  if (/Windows/i.test(ua)) return 'Windows';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'Tidak diketahui';
+}
+
+export async function openLink(url) {
+  try {
+    await openUrl(url);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+/**
+ * Compare with the latest GitHub release.
+ * @param {{quiet?: boolean}} [opts] quiet: only speak up when a newer version exists (startup check)
+ */
+export async function checkForUpdates({ quiet = false } = {}) {
+  let info;
+  try {
+    info = await ipc.appCheckUpdate();
+  } catch (err) {
+    if (!quiet) showError(err);
+    return null;
+  }
+  if (info.newer) {
+    showToast(`LazyEditor ${info.latest} tersedia (kamu memakai ${info.current}). Klik untuk membuka halaman download.`, {
+      type: 'ok',
+      onClick: () => openLink(info.url),
+      duration: 12000,
+    });
+  } else if (!quiet) {
+    showToast(`LazyEditor ${info.current} sudah versi terbaru.`, { type: 'ok' });
+  }
+  return info;
+}
+
+export function openAbout() {
+  const body = document.createElement('div');
+  body.className = 'modal__body about';
+  const logo = document.createElement('img');
+  logo.className = 'about__logo';
+  logo.src = logoUrl;
+  logo.alt = '';
+  const name = document.createElement('h2');
+  name.className = 'about__name';
+  name.textContent = 'LazyEditor';
+  const version = document.createElement('p');
+  version.className = 'about__version';
+  version.textContent = `Versi ${APP_VERSION}`;
+  const tagline = document.createElement('p');
+  tagline.className = 'about__tagline';
+  tagline.textContent = 'Code editor ringan untuk belajar dan ngoding, di laptop maupun HP.';
+
+  const facts = document.createElement('dl');
+  facts.className = 'about__facts';
+  for (const [k, v] of [
+    ['Versi', APP_VERSION],
+    ['Platform', platformName()],
+    ['Lisensi', 'MIT © 2026 Nazca13'],
+    ['Dibangun dengan', 'Tauri 2 · Rust · CodeMirror 6 · xterm.js'],
+  ]) {
+    const dt = document.createElement('dt');
+    dt.textContent = k;
+    const dd = document.createElement('dd');
+    dd.textContent = v;
+    facts.append(dt, dd);
+  }
+
+  const links = document.createElement('div');
+  links.className = 'about__links';
+  for (const [label, url] of [
+    ['GitHub', REPO],
+    ['Catatan rilis', `${REPO}/releases`],
+    ['Laporkan masalah', `${REPO}/issues`],
+  ]) {
+    const a = document.createElement('button');
+    a.className = 'link-btn';
+    a.textContent = label;
+    a.addEventListener('click', () => openLink(url));
+    links.append(a);
+  }
+  body.append(logo, name, version, tagline, facts, links);
+
+  const footer = document.createElement('div');
+  footer.className = 'modal__footer';
+  const update = document.createElement('button');
+  update.className = 'btn btn--outline btn-motion';
+  update.textContent = 'Periksa pembaruan';
+  update.addEventListener('click', async () => {
+    update.disabled = true;
+    update.textContent = 'Memeriksa…';
+    await checkForUpdates();
+    update.disabled = false;
+    update.textContent = 'Periksa pembaruan';
+  });
+  const close = document.createElement('button');
+  close.className = 'btn btn--primary btn-motion';
+  close.textContent = 'Tutup';
+  close.setAttribute('autofocus', '');
+  footer.append(update, close);
+  const modal = openModal({ title: 'Tentang LazyEditor', body, footer, className: 'modal-dialog--narrow' });
+  close.addEventListener('click', modal.close);
+}

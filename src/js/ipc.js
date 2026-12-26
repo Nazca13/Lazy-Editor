@@ -51,6 +51,7 @@ export const ipc = {
   openNewWindow: (folder = null) => call('open_new_window', { folder }),
   startupFolder: () => call('startup_folder'),
   menuSetAutoSave: (checked) => call('menu_set_auto_save', { checked }),
+  appCheckUpdate: () => call('app_check_update'),
 
   // ---- search.rs ----
   searchInWorkspace: (query, caseSensitive, useRegex, maxResults = 200) =>

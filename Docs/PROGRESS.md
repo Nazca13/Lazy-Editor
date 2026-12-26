@@ -119,9 +119,9 @@
 - Skrip bantu `scripts/pack-runtime.sh` untuk mengemas artefak `.tar.zst` + mencetak entri manifest (SHA-256, ukuran) — sudah diuji dengan folder dummy.
 
 **Belum / butuh tindakan pemilik proyek:**
-- [ ] Bangun & hosting artefak runtime + `runtime-manifest.json` di `Nazca13/lazy-editor-runtimes` (tanpa ini tombol Pasang menampilkan `NETWORK_ERROR` manifest 404).
+- [x] ~~Bangun & hosting artefak runtime + `runtime-manifest.json` di `Nazca13/lazy-editor-runtimes` (tanpa ini tombol Pasang menampilkan `NETWORK_ERROR` manifest 404).~~ → tidak perlu lagi: Runtime Manager memakai build resmi (lihat CHANGELOG 0.1.0).
 - [ ] QA manual GUI sesuai `TESTING_AND_QA.md` §2 (item bertanda `[~]`), audit 60fps DevTools, ukuran release build ≤ 20 MB, uji Windows 10/11.
-- [ ] Drag-and-drop file ke jendela (SHOULD HAVE) belum dibuat.
+- [x] Drag-and-drop file/folder ke jendela (selesai 2026-12-26, redesign UI).
 
 ### 2026-12-26 — Redesign UI, 7 tema, drag-and-drop (agent: Claude Code)
 - [x] Layout editor standar + spacing 4px, ikon file per bahasa, 7 tema berwarna + fade, galeri tema & picker pratinjau.
@@ -143,6 +143,14 @@
 - Catatan: ANR saat peluncuran pertama hanya muncul ketika CPU penuh oleh build paralel (renderer WebView baru start 46 dtk); diulang dengan CPU lega → normal.
 - [ ] Butuh pemilik proyek: repo GitHub + push tag, secret `ANDROID_KEY_*` & `STRIX_LLM`/`LLM_API_KEY`, lisensi, hosting runtime portable, uji di HP fisik.
 
+### 2026-12-26 (lanjutan) — Versi terlihat + Periksa Pembaruan (agent: Claude Code)
+- [x] Dialog *Tentang LazyEditor* (versi, platform, lisensi, link GitHub), lencana versi di welcome + status bar, About native macOS berisi versi/copyright/website.
+- [x] **Periksa Pembaruan** (`app_check_update`, GitHub Releases API): manual dari menu/palette/About, diam-diam 8 dtk setelah app dibuka (desktop saja); toast bisa diklik → halaman rilis via `tauri-plugin-opener` (scope `https://github.com/Nazca13/*`).
+- [x] Satu sumber versi: `package.json` → vite `define`; `npm run version:set <versi>` menyamakan `tauri.conf.json` + `Cargo.toml`.
+- [x] Test Rust yang Unix-only (symlink, karakter kontrol) diberi `#[cfg(unix)]` agar CI Windows hijau.
+- Verifikasi: `cargo fmt` ✅ • `clippy -D warnings` ✅ • `cargo test` ✅ 55 (1 ignored) • `npm test` ✅ 15 • `npm run build` ✅ • E2E ✅ 36 langkah (termasuk About + toast pembaruan membuka halaman rilis).
+- [~] Butuh cek di app asli: About native macOS, buka link di browser default, cek pembaruan setelah rilis v0.1.0 dipublikasikan.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
@@ -158,3 +166,4 @@
 | 2026-12-26 | Runtime sistem sebagai fallback Run | Artefak portable belum di-hosting; pemula sering sudah punya Python/Java/Node |
 | 2026-12-26 | Workspace Android di folder aplikasi | Pemilih folder Android memberi URI `content://`, bukan path |
 | 2026-12-26 | Run di Android ditunda (pesan jelas, bukan error) | Butuh Pyodide/PRoot; lebih baik jujur daripada crash |
+| 2026-12-26 | Cek pembaruan lewat GitHub Releases API + link download (tanpa auto-updater) | Tanpa server/kunci tanda tangan updater; plugin opener jauh lebih kecil |

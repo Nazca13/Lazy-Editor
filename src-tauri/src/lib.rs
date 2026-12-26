@@ -19,7 +19,7 @@ use state::AppState;
 /// to the frontend as `lazy://menu` (Quit as `lazy://quit-requested`).
 #[cfg(target_os = "macos")]
 fn install_macos_menu(app: &mut tauri::App, auto_save: bool) -> tauri::Result<()> {
-    use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+    use tauri::menu::{AboutMetadata, CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
     use tauri::Emitter;
 
     let item = |id: &str, label: &str, accel: Option<&str>| MenuItem::with_id(app, id, label, true, accel);
@@ -31,7 +31,19 @@ fn install_macos_menu(app: &mut tauri::App, auto_save: bool) -> tauri::Result<()
         "LazyEditor",
         true,
         &[
-            &PredefinedMenuItem::about(app, None, None)?,
+            &PredefinedMenuItem::about(
+                app,
+                Some("About LazyEditor"),
+                Some(AboutMetadata {
+                    name: Some("LazyEditor".into()),
+                    version: Some(env!("CARGO_PKG_VERSION").into()),
+                    copyright: Some("© 2026 Nazca13 · MIT License".into()),
+                    website: Some("https://github.com/Nazca13/Lazy-Editor".into()),
+                    website_label: Some("github.com/Nazca13/Lazy-Editor".into()),
+                    ..Default::default()
+                }),
+            )?,
+            &item("check-update", "Check for Updates…", None)?,
             &sep()?,
             &settings,
             &sep()?,
@@ -151,6 +163,7 @@ fn menu_set_auto_save(app: tauri::AppHandle, checked: bool) {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -183,6 +196,7 @@ pub fn run() {
             fs_ops::open_new_window,
             fs_ops::startup_folder,
             menu_set_auto_save,
+            runtime_mgr::app_check_update,
             search::search_in_workspace,
             pty::pty_spawn,
             pty::pty_write,

@@ -22,6 +22,7 @@ import { hydrateIcons, ICONS } from '../assets/icons.js';
 import { fileIconSvg } from '../assets/file-icons.js';
 import { initMobile, IS_ANDROID, isPhoneLayout } from './mobile.js';
 import { openAppMenu } from './menu.js';
+import { APP_VERSION, openAbout, checkForUpdates } from './about.js';
 import { initProblems } from './problems.js';
 import * as output from './output.js';
 
@@ -222,6 +223,9 @@ function showAppMenu() {
     'sep',
     { id: 'command-palette', label: 'Semua Perintah…', keys: `${sh}P` },
     { id: 'settings', label: 'Pengaturan', keys: `${MOD},` },
+    'sep',
+    { id: 'check-update', label: 'Periksa Pembaruan…' },
+    { id: 'about', label: `Tentang LazyEditor (v${APP_VERSION})` },
   ].filter(Boolean);
   openAppMenu($('app-menu-btn'), items, runMenuAction);
 }
@@ -477,6 +481,8 @@ async function hydrate() {
   }
   hydrated = true;
   initRuntimeUi().catch(showError);
+  // Quiet startup check: a toast only when a newer release exists.
+  if (!IS_ANDROID) setTimeout(() => checkForUpdates({ quiet: true }), 8000);
 }
 
 // ---------- Quit / close ----------
@@ -505,6 +511,8 @@ const actions = {
   'open-file': openSingleFile,
   'open-sample': () => openSample(),
   'app-menu': showAppMenu,
+  about: openAbout,
+  'check-update': () => checkForUpdates(),
   'toggle-autosave': () => toggleAutoSave(),
   'show-problems': () => terminal.showPanelView('problems'),
   'clear-output': () => output.clearOutput(),
@@ -682,6 +690,8 @@ function registerPaletteCommands() {
     { id: 'runtimes', title: 'Runtime: Buka Runtime Manager', run: () => openRuntimeManager() },
     { id: 'settings', title: 'Preferences: Pengaturan', keys: `${MOD},`, run: openSettings },
     { id: 'theme', title: 'Preferences: Pilih Tema', run: openThemePicker },
+    { id: 'about', title: `Help: Tentang LazyEditor (v${APP_VERSION})`, run: openAbout },
+    { id: 'check-update', title: 'Help: Periksa Pembaruan', run: () => checkForUpdates() },
     { id: 'wrap', title: 'Preferences: Toggle Word Wrap', run: () => updateSettings({ wordWrap: !store.get('settings').wordWrap }) },
     { id: 'refresh', title: 'Explorer: Refresh', run: () => tree.refresh() },
   ]);
@@ -690,6 +700,8 @@ function registerPaletteCommands() {
 function init() {
   hydrateIcons();
   $('command-center-kbd').textContent = `${MOD}P`;
+  $('welcome-version').textContent = `v${APP_VERSION}`;
+  $('status-version').textContent = `v${APP_VERSION}`;
   renderWelcomeKeys();
   tabs.initTabs();
   tree.initFileTree();

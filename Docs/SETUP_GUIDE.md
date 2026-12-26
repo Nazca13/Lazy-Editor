@@ -120,10 +120,13 @@ Untuk GitHub Actions, isi secret `ANDROID_KEY_BASE64` (`base64 -i ~/lazyeditor-u
 ## 6. Rilis lewat GitHub
 
 ```bash
-git tag v0.1.0 && git push origin v0.1.0
+npm run version:set 0.2.0        # package.json + tauri.conf.json + Cargo.toml
+# perbarui Docs/CHANGELOG.md, lalu:
+git commit -am "chore: release v0.2.0"
+git tag v0.2.0 && git push origin main v0.2.0
 ```
 
-`release.yml` membangun installer macOS (universal), Windows, Linux, dan APK Android, lalu menaruhnya di **draft Release**. Periksa, lalu klik **Publish**. Versi diambil dari `src-tauri/tauri.conf.json` dan `package.json`; naikkan keduanya sebelum membuat tag.
+`release.yml` membangun installer macOS (universal), Windows, Linux, dan APK Android, menaruhnya di Release dengan nama versi **dan** nama tetap (`LazyEditor-windows-x64-setup.exe`, `LazyEditor-macos-universal.dmg`, `LazyEditor-linux-amd64.deb`, `LazyEditor-android.apk`, …), lalu mempublikasikannya setelah semua build sukses. Link `releases/latest/download/<nama tetap>` di README otomatis menunjuk versi terbaru, dan app yang sudah terpasang memberi tahu penggunanya lewat *Periksa Pembaruan*.
 
 ---
 

@@ -372,7 +372,7 @@ mod tests {
         fake_bin(&bins, "npm");
         let root = temp("npm-run");
         fs::write(root.join("package.json"), r#"{"scripts":{"dev":"vite"},"devDependencies":{"vite":"1"}}"#).unwrap();
-        let npm = path_str(&bins.join("npm"));
+        let npm = path_str(&bins.join(format!("npm{}", crate::runner::EXE_EXTS[0])));
         let cmd = build_task(&root, "script:dev", Shell::Posix, &root.join("rt"), bin_dirs).unwrap();
         let expected = format!("cd '{}' && '{npm}' 'install' && '{npm}' 'run' 'dev'", path_str(&root));
         assert!(cmd.command.contains(&expected), "{}", cmd.command);

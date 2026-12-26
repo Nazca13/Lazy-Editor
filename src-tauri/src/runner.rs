@@ -574,6 +574,8 @@ mod tests {
         assert_eq!(java_source_root(f, Some("org.other")), PathBuf::from("/w/src/com/demo"));
     }
 
+    // Windows refuses control characters in file names, so the attack (and this test) is Unix-only.
+    #[cfg(unix)]
     #[test]
     fn control_chars_in_paths_are_refused() {
         let dir = std::env::temp_dir().join(format!("lazy-runner-ctl-{}", std::process::id()));

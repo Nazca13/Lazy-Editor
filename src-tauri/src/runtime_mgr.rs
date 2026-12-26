@@ -881,6 +881,67 @@ async fn run_install(app: &AppHandle, job: &InstallJob) -> LazyResult<InstalledM
 
 // ---------- Commands ----------
 
+const RELEASES_API: &str = "https://api.github.com/repos/Nazca13/Lazy-Editor/releases/latest";
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    current: String,
+    latest: String,
+    newer: bool,
+    url: String,
+}
+
+/// `1.10.0` > `1.9.3`; a leading `v` and any `-pre`/`+build` suffix are ignored.
+fn version_tuple(v: &str) -> Vec<u64> {
+    v.trim()
+        .trim_start_matches('v')
+        .split(['-', '+'])
+        .next()
+        .unwrap_or("")
+        .split('.')
+        .map(|p| p.parse().unwrap_or(0))
+        .collect()
+}
+
+fn is_newer(latest: &str, current: &str) -> bool {
+    let (mut a, mut b) = (version_tuple(latest), version_tuple(current));
+    let len = a.len().max(b.len());
+    a.resize(len, 0);
+    b.resize(len, 0);
+    a > b
+}
+
+/// Help > Check for Updates: compare this build with the latest GitHub release.
+#[tauri::command]
+pub async fn app_check_update() -> LazyResult<UpdateInfo> {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let resp = http_client()?
+        .get(RELEASES_API)
+        .header("Accept", "application/vnd.github+json")
+        .timeout(Duration::from_secs(15))
+        .send()
+        .await
+        .map_err(net)?;
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Err(LazyError::Network("Belum ada rilis yang dipublikasikan.".into()));
+    }
+    if !resp.status().is_success() {
+        return Err(LazyError::Network(format!("GitHub HTTP {}", resp.status())));
+    }
+    let bytes = resp.bytes().await.map_err(net)?;
+    let body: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|e| LazyError::Network(format!("Jawaban GitHub tidak valid: {e}")))?;
+    let latest = body.get("tag_name").and_then(|t| t.as_str()).unwrap_or_default().trim_start_matches('v').to_string();
+    let url = body
+        .get("html_url")
+        .and_then(|u| u.as_str())
+        .filter(|u| u.starts_with("https://github.com/"))
+        .unwrap_or("https://github.com/Nazca13/Lazy-Editor/releases/latest")
+        .to_string();
+    Ok(UpdateInfo { newer: is_newer(&latest, &current), current, latest, url })
+}
+
 #[tauri::command]
 pub async fn runtime_get_catalog(state: State<'_, AppState>, refresh_remote: bool) -> LazyResult<Catalog> {
     let runtimes_dir = state.runtimes_dir();
@@ -1092,6 +1153,8 @@ mod tests {
         }
     }
 
+    // Creating symlinks needs admin rights on Windows; zip/tar bomb limits are also covered elsewhere.
+    #[cfg(unix)]
     #[test]
     fn rejects_symlink_chains_and_bombs() {
         let dir_h = |name: &[u8]| {
@@ -1197,7 +1260,10 @@ mod tests {
 
         let catalog = build_catalog(&temp("catalog"), &manifest, true, None, &HashSet::new());
         let statuses: Vec<_> = catalog.runtimes.iter().map(|r| (r.id.as_str(), r.status)).collect();
-        assert!(statuses.contains(&("python", "not_installed")));
+        // The example only ships macOS/Windows builds: elsewhere Python is "coming soon".
+        let python = manifest.runtimes.iter().find(|r| r.id == "python").unwrap();
+        let expected = if python.artifacts.contains_key(&platform()) { "not_installed" } else { "coming_soon" };
+        assert!(statuses.contains(&("python", expected)), "{statuses:?}");
         assert!(statuses.contains(&("go", "coming_soon")));
     }
 
@@ -1217,6 +1283,16 @@ mod tests {
         assert!(validate_artifact(&rt, &Artifact { sha256: "REPLACE_ME".into(), ..ok.clone() }).is_err());
         assert!(validate_artifact(&rt, &Artifact { entry_binary: "../../bin/sh".into(), ..ok.clone() }).is_err());
         assert!(validate_artifact(&rt, &Artifact { entry_binary: "/bin/sh".into(), ..ok }).is_err());
+    }
+
+    #[test]
+    fn version_comparison() {
+        assert!(is_newer("v0.2.0", "0.1.9"));
+        assert!(is_newer("1.10.0", "1.9.3"));
+        assert!(is_newer("0.1.1", "0.1"));
+        assert!(!is_newer("0.1.0", "0.1.0"));
+        assert!(!is_newer("0.1.0-beta", "0.1.0"));
+        assert!(!is_newer("", "0.1.0"));
     }
 
     #[test]

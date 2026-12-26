@@ -12,6 +12,7 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 - **Panel Problems & Output**: error sintaks real-time (pohon Lezer) + error dari Run (Python traceback, javac, Node), klik untuk lompat; log Run/exit code/runtime.
 - **Pengaturan lengkap** berkategori dengan pencarian: font, jarak baris, nomor baris, sorot baris aktif, kurung otomatis, autocomplete, tampilkan spasi, jeda Auto Save, rapikan spasi & baris akhir saat simpan, kursor terminal, bersihkan terminal sebelum Run, reset ke bawaan.
 - Runtime "Segera hadir": C/C++, Go, Rust, Swift. Ikon file Swift.
+- **Versi terlihat di mana-mana**: dialog *Tentang LazyEditor* (versi, platform, lisensi, link GitHub), lencana versi di layar welcome dan status bar, About native macOS berisi versi/copyright/website, **Periksa Pembaruan** (manual + diam-diam saat app dibuka, toast bisa diklik ke halaman download). `npm run version:set <versi>` mengubah `package.json`, `tauri.conf.json`, dan `Cargo.toml` sekaligus.
 - LICENSE MIT (Nazca13), metadata bundle (publisher, kategori, deskripsi), tanda tangan ad-hoc macOS.
 - Rilis GitHub dengan nama file tetap (`LazyEditor-windows-x64-setup.exe`, `LazyEditor-macos-universal.dmg`, `LazyEditor-linux-amd64.deb`, `LazyEditor-android.apk`, …) dan publikasi otomatis setelah semua build sukses.
 

@@ -56,6 +56,8 @@ const mock = () => {
     open_new_window: ({ folder }) => { window.__newWindows = [...(window.__newWindows ?? []), folder]; return null; },
     startup_folder: () => null,
     menu_set_auto_save: () => null,
+    app_check_update: () => ({ current: '0.1.0', latest: '0.2.0', newer: true, url: 'https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0' }),
+    'plugin:opener|open_url': ({ url }) => { window.__opened = url; return null; },
     session_get: () => ({ lastWorkspace: null, openTabs: [], activeTab: null, sidebarOpen: true, sidebarWidth: 240, terminalOpen: false, terminalHeight: 230 }),
     session_save: ({ session }) => session,
     runtime_get_catalog: () => catalog(),
@@ -350,6 +352,20 @@ const mock = () => {
   await shot('11-settings');
   await page.keyboard.press('Escape');
   step('Settings: search filters rows; turning off line numbers applies live');
+
+  // Version is visible and About / Check for Updates work
+  const statusVersion = await page.textContent('#status-version');
+  const pkgVersion = require('../../package.json').version;
+  if (statusVersion !== `v${pkgVersion}`) throw new Error(`status bar version ${statusVersion} != v${pkgVersion}`);
+  await page.click('#status-version');
+  await page.waitForSelector(`.modal-scrim.is-open .about__version:has-text("Versi ${pkgVersion}")`);
+  await shot('13-about');
+  await page.click('.modal-scrim.is-open button:has-text("Periksa pembaruan")');
+  await page.waitForSelector('.toast-item:has-text("0.2.0 tersedia")');
+  await page.click('.toast-item:has-text("0.2.0 tersedia")');
+  await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
+  await page.keyboard.press('Escape');
+  step(`version v${pkgVersion} in status bar + About; update check toast opens the release page`);
 
   await menu('close-folder');
   await page.waitForFunction(() => !document.getElementById('tree-empty').classList.contains('is-hidden') && !document.querySelector('.file-tree__row'));

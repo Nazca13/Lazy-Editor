@@ -156,6 +156,14 @@ Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hel
 Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan berubah dari tempat lain. No-op di OS lain.
 - **Args:** `{ "checked": true }` • **Response:** `null`
 
+### 2.14 `app_check_update`
+**Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub.
+- **Args:** `{}`
+- **Response:** `{ "current": "0.1.0", "latest": "0.2.0", "newer": true, "url": "https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0" }`
+- **Error:** `NETWORK_ERROR` (offline, belum ada rilis, atau GitHub menolak).
+
+Link GitHub dibuka lewat `tauri-plugin-opener`; capability hanya mengizinkan `https://github.com/Nazca13/*`.
+
 **Event `lazy://menu`** (macOS): payload = id aksi menu (`save-all`, `auto-save`, `close-folder`, `new-window`, `problems`, …), sama dengan id menu File di dalam app.
 
 ---
