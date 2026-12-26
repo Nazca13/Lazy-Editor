@@ -158,6 +158,14 @@
 - Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 55 • `cargo check` armv7/i686 Android ✅.
 - [~] Butuh cek: klik ikon app dua kali di Windows/Linux/macOS → satu jendela saja; Jendela Baru tetap membuka jendela kedua.
 
+### 2026-12-27 — Run Python/JS di Android + rapikan UI HP (agent: Claude Code)
+- [x] Buka Proyek di HP tidak lagi membuat `hello.py` sendiri (picker proyek + Proyek baru).
+- [x] Python (Pyodide 314.0.8, WebAssembly) & JavaScript jalan di dalam app Android: skema `lazyrt`, worker, panel Run dengan input, Problems, pemanasan di latar.
+- [x] Diuji di emulator Android 14: unduh Pyodide asli → `input()` dijawab setelah 45 dtk → "Halo, Budi!". Temuan & perbaikan: DNS emulator 20 dtk (timeout 45 dtk + IPv4 dulu), wry memutus respons > 30 dtk (stdin 202 + poll ulang).
+- [x] UI: welcome HP, Runtime Manager Indonesia, Stop hanya saat jalan, garis indentasi.
+- Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 59 • `npm test` ✅ 15 • `npm run build` ✅ • E2E ✅ 39 langkah (Pyodide asli di Chrome, dua kali Run Python, JS + prompt).
+- [~] Di emulator memuat Python 75–176 dtk (tanpa GPU); perlu diukur di HP asli. Java di HP belum (Segera hadir).
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
@@ -175,3 +183,4 @@
 | 2026-12-26 | Run di Android ditunda (pesan jelas, bukan error) | Butuh Pyodide/PRoot; lebih baik jujur daripada crash |
 | 2026-12-26 | Cek pembaruan lewat GitHub Releases API + link download (tanpa auto-updater) | Tanpa server/kunci tanda tangan updater; plugin opener jauh lebih kecil |
 | 2026-12-26 | Single-instance hanya untuk peluncuran biasa | Jendela Baru sengaja proses terpisah (scope/terminal per jendela) |
+| 2026-12-27 | Runtime Android di dalam app (Pyodide/WebView), bukan Termux/bundel | Android 10+ melarang eksekusi biner unduhan; APK tetap ±10 MB |

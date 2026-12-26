@@ -8,6 +8,7 @@ mod runtime_mgr;
 mod search;
 mod settings;
 mod state;
+mod web_runtime;
 
 use tauri::{Manager, RunEvent};
 
@@ -179,6 +180,7 @@ pub fn run() {
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .register_asynchronous_uri_scheme_protocol(web_runtime::SCHEME, web_runtime::protocol)
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
@@ -214,6 +216,8 @@ pub fn run() {
             fs_ops::startup_folder,
             menu_set_auto_save,
             runtime_mgr::app_check_update,
+            web_runtime::webrun_stdin,
+            web_runtime::webrun_end,
             search::search_in_workspace,
             pty::pty_spawn,
             pty::pty_write,

@@ -55,6 +55,10 @@ export const ipc = {
   menuSetAutoSave: (checked) => call('menu_set_auto_save', { checked }),
   appCheckUpdate: () => call('app_check_update'),
 
+  // ---- web_runtime.rs (Android in-app runs) ----
+  webrunStdin: (runId, line) => call('webrun_stdin', { runId, line }),
+  webrunEnd: (runId) => call('webrun_end', { runId }),
+
   // ---- search.rs ----
   searchInWorkspace: (query, caseSensitive, useRegex, maxResults = 200) =>
     call('search_in_workspace', { query, caseSensitive, useRegex, maxResults }),

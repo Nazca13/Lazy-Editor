@@ -16,6 +16,8 @@ pub struct AppState {
     pub ptys: Mutex<HashMap<String, PtySession>>,
     /// Cancel flags of in-flight runtime installs, keyed by runtime id.
     pub installs: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// Pending `input()` of in-app (WebAssembly) runs, keyed by run id.
+    pub stdin: crate::web_runtime::StdinMap,
 }
 
 impl AppState {
@@ -25,6 +27,7 @@ impl AppState {
             scope: Mutex::new(Scope::default()),
             ptys: Mutex::new(HashMap::new()),
             installs: Mutex::new(HashMap::new()),
+            stdin: Mutex::default(),
         }
     }
 

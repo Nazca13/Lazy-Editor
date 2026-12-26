@@ -5,9 +5,11 @@ import { openModal, confirmDialog } from './dialog.js';
 import { showError, showToast } from './toast.js';
 import { fileIconSvg } from '../assets/file-icons.js';
 import * as output from './output.js';
+import { IS_ANDROID } from './mobile.js';
 
 const BADGE_FILE = { python: 'x.py', java: 'x.java', node: 'x.js', cpp: 'x.cpp', go: 'x.go', rust: 'x.rs', swift: 'x.swift' };
 const ACTIVE_PHASES = new Set(['connecting', 'downloading', 'verifying', 'extracting']);
+const PHASE_LABEL = { connecting: 'Menghubungkan', verifying: 'Memverifikasi', extracting: 'Mengekstrak' };
 
 /** @type {any} last catalog from runtime_get_catalog */
 let catalog = null;
@@ -119,11 +121,12 @@ function el(tag, className, text) {
 
 function statusPill(rt) {
   const p = progress.get(rt.id);
-  if (rt.status === 'coming_soon') return el('span', 'pill pill--muted', 'Coming Soon');
-  if (isBusy(rt.id)) return el('span', 'pill pill--warn', p?.phase === 'downloading' ? `${Math.floor(p.percent)}%` : (p?.phase ?? 'installing'));
-  if (rt.status === 'installed') return el('span', 'pill pill--ok', 'Installed');
-  if (p?.phase === 'error') return el('span', 'pill pill--err', 'Error');
-  return el('span', 'pill pill--muted', 'Not Installed');
+  if (rt.status === 'coming_soon') return el('span', 'pill pill--muted', 'Segera hadir');
+  if (rt.status === 'builtin') return el('span', 'pill pill--ok', 'Bawaan');
+  if (isBusy(rt.id)) return el('span', 'pill pill--warn', p?.phase === 'downloading' ? `${Math.floor(p.percent)}%` : PHASE_LABEL[p?.phase] ?? 'Memasang');
+  if (rt.status === 'installed') return el('span', 'pill pill--ok', 'Terpasang');
+  if (p?.phase === 'error') return el('span', 'pill pill--err', 'Gagal');
+  return el('span', 'pill pill--muted', 'Belum dipasang');
 }
 
 function buildCard(rt) {
@@ -133,11 +136,11 @@ function buildCard(rt) {
   badge.innerHTML = fileIconSvg(BADGE_FILE[rt.id] ?? ''); // static SVG from a fixed map
   const info = el('div');
   const title = el('div', 'runtime-card__name', `${rt.name} `);
-  const version = el('span', 'runtime-card__meta', soon ? '' : rt.version);
+  const version = el('span', 'runtime-card__meta', soon || rt.status === 'builtin' ? '' : rt.version);
   const pillSlot = el('span');
   pillSlot.append(statusPill(rt));
   title.append(version, pillSlot);
-  const size = rt.status === 'installed' ? '' : rt.archiveSizeBytes ? ` • unduhan ~${formatBytes(rt.archiveSizeBytes)}` : '';
+  const size = rt.status === 'installed' || soon ? '' : rt.archiveSizeBytes ? ` · unduhan ±${formatBytes(rt.archiveSizeBytes)}` : '';
   const meta = el('div', 'runtime-card__meta', `${rt.description}${size}`);
   info.append(title, meta);
   card.append(badge, info);
@@ -162,7 +165,7 @@ function buildCard(rt) {
 function renderAction(refs) {
   const { rt, action } = refs;
   action.replaceChildren();
-  if (rt.status === 'coming_soon') return;
+  if (rt.status === 'coming_soon' || rt.status === 'builtin') return;
   let btn;
   if (isBusy(rt.id)) {
     btn = el('button', 'btn btn--small btn--ghost', 'Batal');
@@ -205,6 +208,10 @@ function renderList() {
   const frag = document.createDocumentFragment();
   for (const rt of catalog.runtimes) frag.append(buildCard(rt));
   listEl.replaceChildren(frag);
+  if (IS_ANDROID) {
+    noteEl.textContent = 'Di HP, bahasa berjalan langsung di dalam app (WebAssembly), jadi tidak perlu Termux atau root.';
+    return;
+  }
   noteEl.textContent = catalog.remoteError
     ? `Offline / server tidak terjangkau — menampilkan data ${catalog.manifestVersion === 'builtin' ? 'bawaan' : 'cache'}. (${catalog.remoteError})`
     : `Platform: ${catalog.platform} • manifest ${catalog.manifestVersion}${catalog.fromCache ? ' (cache)' : ''}`;
@@ -212,7 +219,13 @@ function renderList() {
 
 export function openRuntimeManager() {
   const body = el('div', 'modal__body');
-  const intro = el('p', 'modal__text', 'Pasang bahasa yang kamu butuhkan saja. Runtime disimpan terpisah di folder data aplikasi — tanpa mengubah PATH sistem.');
+  const intro = el(
+    'p',
+    'modal__text',
+    IS_ANDROID
+      ? 'Pasang bahasa yang kamu butuhkan. Cukup unduh sekali, setelah itu Run bisa dipakai offline.'
+      : 'Pasang bahasa yang kamu butuhkan saja. Runtime disimpan terpisah di folder data aplikasi — tanpa mengubah PATH sistem.',
+  );
   listEl = el('div', 'runtime-list');
   noteEl = el('p', 'modal__note');
   body.append(intro, listEl, noteEl);

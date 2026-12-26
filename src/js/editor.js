@@ -1,6 +1,6 @@
 // CodeMirror 6 manager: one EditorView, one cached EditorState per open file, so
 // switching tabs keeps cursor/selection/undo history and costs a setState (<2ms).
-import { EditorState, Compartment } from '@codemirror/state';
+import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView,
   keymap,
@@ -13,6 +13,8 @@ import {
   crosshairCursor,
   highlightActiveLine,
   highlightWhitespace,
+  Decoration,
+  ViewPlugin,
 } from '@codemirror/view';
 import {
   defaultKeymap,
@@ -230,6 +232,36 @@ const updateListener = EditorView.updateListener.of((update) => {
   if (update.docChanged || update.selectionSet) reportCursor();
 });
 
+// Indent guides (Python blocks are indentation): the leading whitespace of each
+// visible line gets one mark; CSS paints a 1px line at every indent stop.
+const indentMark = Decoration.mark({ class: 'cm-indent' });
+
+function indentDecorations(view) {
+  const builder = new RangeSetBuilder();
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to; ) {
+      const line = view.state.doc.lineAt(pos);
+      const lead = /^[ \t]+/.exec(line.text);
+      if (lead && lead[0].length < line.length) builder.add(line.from, line.from + lead[0].length, indentMark);
+      pos = line.to + 1;
+    }
+  }
+  return builder.finish();
+}
+
+const indentGuides = ViewPlugin.fromClass(
+  class {
+    constructor(view) {
+      this.decorations = indentDecorations(view);
+    }
+
+    update(update) {
+      if (update.docChanged || update.viewportChanged) this.decorations = indentDecorations(update.view);
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
 function createState(content) {
   return EditorState.create({
     doc: content,
@@ -242,6 +274,7 @@ function createState(content) {
       dropCursor(),
       EditorState.allowMultipleSelections.of(true),
       indentOnInput(),
+      indentGuides,
       syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
       bracketMatching(),
       rectangularSelection(),
@@ -505,6 +538,7 @@ export function applyEditorSettings(next) {
   root.setProperty('--editor-font-size', `${next.editorFontSize}px`);
   root.setProperty('--editor-line-height', String((next.editorLineHeight ?? 16) / 10));
   root.setProperty('--font-editor', FONT_STACKS[next.editorFontFamily] ?? FONT_STACKS.default);
+  root.setProperty('--editor-tab-size', String(next.tabSize));
   settingsVersion++;
   if (!view) return;
   // Only the visible doc is reconfigured now; cached ones catch up on activation.

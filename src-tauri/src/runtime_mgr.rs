@@ -22,13 +22,13 @@ use crate::fs_ops::{atomic_write, path_str};
 use crate::path_guard::validate_name;
 use crate::state::{blocking, lock, AppState};
 
-const MARKER_FILE: &str = ".lazyeditor-installed.json";
+pub(crate) const MARKER_FILE: &str = ".lazyeditor-installed.json";
 const CACHE_FILE: &str = "manifest-cache.json";
 const PROGRESS_EVENT: &str = "runtime://progress";
 const MAX_MANIFEST_BYTES: usize = 1024 * 1024;
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(80);
-const STALL_TIMEOUT: Duration = Duration::from_secs(60);
-const POLL: Duration = Duration::from_millis(250);
+pub(crate) const PROGRESS_INTERVAL: Duration = Duration::from_millis(80);
+pub(crate) const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+pub(crate) const POLL: Duration = Duration::from_millis(250);
 
 // ---------- Manifest schema (RUNTIME_SPEC.md §4) ----------
 
@@ -112,7 +112,7 @@ pub struct Catalog {
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
-struct Progress {
+pub(crate) struct Progress {
     runtime_id: String,
     phase: &'static str,
     downloaded_bytes: u64,
@@ -122,6 +122,26 @@ struct Progress {
     message: String,
     /// ApiError code when `phase == "error"` (e.g. CHECKSUM_MISMATCH).
     error_code: Option<&'static str>,
+}
+
+impl Progress {
+    pub(crate) fn new(id: &str, phase: &'static str, downloaded: u64, total: u64, speed: u64, message: String) -> Self {
+        let percent = if total == 0 { 0.0 } else { (downloaded as f64 * 100.0 / total as f64).min(100.0) };
+        Self {
+            runtime_id: id.to_string(),
+            phase,
+            downloaded_bytes: downloaded,
+            total_bytes: total,
+            percent,
+            speed_bytes_per_sec: speed,
+            message,
+            error_code: None,
+        }
+    }
+
+    pub(crate) fn with_error(self, code: &'static str) -> Self {
+        Self { error_code: Some(code), ..self }
+    }
 }
 
 #[derive(Serialize)]
@@ -162,12 +182,24 @@ pub fn platform() -> String {
     format!("{os}-{}", std::env::consts::ARCH)
 }
 
-fn now_nanos() -> u128 {
+pub(crate) fn now_nanos() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos())
 }
 
-fn net(e: impl std::fmt::Display) -> LazyError {
-    LazyError::Network(e.to_string())
+/// The whole cause chain ("error sending request: dns error: ..."), not just the
+/// outermost message, so a failed download says why.
+pub(crate) fn net(e: impl std::error::Error) -> LazyError {
+    let mut msg = e.to_string();
+    let mut source = e.source();
+    while let Some(cause) = source {
+        let text = cause.to_string();
+        if !msg.contains(&text) {
+            msg.push_str(": ");
+            msg.push_str(&text);
+        }
+        source = cause.source();
+    }
+    LazyError::Network(msg)
 }
 
 fn extract_err(e: impl std::fmt::Display) -> LazyError {
@@ -314,10 +346,28 @@ fn load_cache(runtimes_dir: &Path) -> Option<Manifest> {
     }
 }
 
-fn http_client() -> LazyResult<reqwest::Client> {
+/// System DNS with IPv4 addresses first. Networks that hand out IPv6 addresses
+/// without a working route (the Android emulator, some Wi-Fi/hotspots) otherwise
+/// stall every download on a dead IPv6 connect; IPv6 still follows as a fallback.
+struct Ipv4First;
+
+impl reqwest::dns::Resolve for Ipv4First {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let host = name.as_str().to_string();
+        Box::pin(async move {
+            let mut addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((host.as_str(), 0)).await?.collect();
+            addrs.sort_by_key(|a| a.is_ipv6());
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+pub(crate) fn http_client() -> LazyResult<reqwest::Client> {
     reqwest::Client::builder()
+        .dns_resolver(Arc::new(Ipv4First))
         .https_only(true)
-        .connect_timeout(Duration::from_secs(15))
+        // Includes DNS, which can take ~20 s on slow mobile networks (and the emulator).
+        .connect_timeout(Duration::from_secs(45))
         .user_agent(concat!("LazyEditor/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(net)
@@ -432,15 +482,65 @@ fn build_catalog(
                 available,
             }
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let mut runtimes = runtimes;
+    if crate::web_runtime::enabled() {
+        web_catalog(runtimes_dir, installing, &mut runtimes);
+    }
     Catalog { platform, manifest_version: manifest.manifest_version.clone(), from_cache, remote_error, runtimes }
+}
+
+/// Android: Python runs in the app (Pyodide), JavaScript is built in, Java comes later.
+fn web_catalog(runtimes_dir: &Path, installing: &HashSet<String>, runtimes: &mut [CatalogEntry]) {
+    use crate::web_runtime::{total_bytes, PYODIDE_VERSION, PYTHON_VERSION};
+    for e in runtimes.iter_mut() {
+        match e.id.as_str() {
+            "python" => {
+                let installed = installed_runtime(runtimes_dir, "python");
+                e.status = if installing.contains("python") {
+                    "installing"
+                } else if installed.is_some() {
+                    "installed"
+                } else {
+                    "not_installed"
+                };
+                e.version = PYTHON_VERSION.into();
+                e.variant = "wasm".into();
+                e.archive_size_bytes = total_bytes();
+                e.installed_size_bytes = total_bytes();
+                e.install_path = installed.as_ref().and_then(|m| Path::new(&m.binary_path).parent().map(path_str));
+                e.binary_path = installed.map(|m| m.binary_path);
+                e.description =
+                    format!("Jalan langsung di HP lewat Pyodide {PYODIDE_VERSION} (WebAssembly). Unduh sekali, lalu bisa offline.");
+                e.available = true;
+            }
+            "node" => {
+                e.name = "JavaScript".into();
+                e.status = "builtin";
+                e.version = "bawaan".into();
+                e.variant = "webview".into();
+                e.archive_size_bytes = 0;
+                e.installed_size_bytes = 0;
+                e.install_path = None;
+                e.binary_path = None;
+                e.description = "Jalan langsung di dalam app, tanpa unduhan.".into();
+                e.available = true;
+            }
+            "java" => {
+                e.status = "coming_soon";
+                e.available = false;
+                e.description = "Segera hadir di HP. Untuk sekarang, jalankan Java di LazyEditor laptop.".into();
+            }
+            _ => {}
+        }
+    }
 }
 
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-fn verify_sha256(path: &Path, expected: &str) -> LazyResult<()> {
+pub(crate) fn verify_sha256(path: &Path, expected: &str) -> LazyResult<()> {
     let mut file = fs::File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
@@ -756,7 +856,7 @@ fn install_archive(
     result
 }
 
-fn emit(app: &AppHandle, p: Progress) {
+pub(crate) fn emit(app: &AppHandle, p: Progress) {
     if let Err(e) = app.emit(PROGRESS_EVENT, p) {
         eprintln!("[runtime] progress emit failed: {e}");
     }
@@ -770,17 +870,7 @@ fn progress(
     speed: u64,
     message: String,
 ) -> Progress {
-    let percent = if total == 0 { 0.0 } else { (downloaded as f64 * 100.0 / total as f64).min(100.0) };
-    Progress {
-        runtime_id: job.runtime.id.clone(),
-        phase,
-        downloaded_bytes: downloaded,
-        total_bytes: total,
-        percent,
-        speed_bytes_per_sec: speed,
-        message,
-        error_code: None,
-    }
+    Progress::new(&job.runtime.id, phase, downloaded, total, speed, message)
 }
 
 async fn download(app: &AppHandle, job: &InstallJob, part: &Path) -> LazyResult<u64> {
@@ -971,6 +1061,10 @@ pub async fn runtime_install(
     runtime_id: String,
     variant: Option<String>,
 ) -> LazyResult<Started> {
+    if crate::web_runtime::enabled() && runtime_id == "python" {
+        crate::web_runtime::start_install(app, &state)?;
+        return Ok(Started { started: true, runtime_id });
+    }
     let runtimes_dir = state.runtimes_dir();
     let platform = platform();
     let find = |m: &Manifest| {
@@ -1283,6 +1377,16 @@ mod tests {
         assert!(validate_artifact(&rt, &Artifact { sha256: "REPLACE_ME".into(), ..ok.clone() }).is_err());
         assert!(validate_artifact(&rt, &Artifact { entry_binary: "../../bin/sh".into(), ..ok.clone() }).is_err());
         assert!(validate_artifact(&rt, &Artifact { entry_binary: "/bin/sh".into(), ..ok }).is_err());
+    }
+
+    #[tokio::test]
+    async fn resolver_puts_ipv4_first() {
+        use reqwest::dns::Resolve;
+        let name: reqwest::dns::Name = "localhost".parse().unwrap();
+        let addrs: Vec<_> = Ipv4First.resolve(name).await.unwrap().collect();
+        assert!(!addrs.is_empty());
+        let first_v6 = addrs.iter().position(|a| a.is_ipv6()).unwrap_or(addrs.len());
+        assert!(addrs[first_v6..].iter().all(|a| a.is_ipv6()), "{addrs:?}");
     }
 
     #[test]

@@ -344,6 +344,18 @@ Dipancarkan maksimal setiap **80ms** atau kenaikan **+1%** selama download/verif
 - `errorCode` terisi kode `ApiError` (mis. `CHECKSUM_MISMATCH`, `NETWORK_ERROR`, `EXTRACT_ERROR`) saat `phase: "error"`.
 Nilai `phase`: `"connecting" | "downloading" | "verifying" | "extracting" | "completed" | "cancelled" | "error"`.
 
+### 5.6 Runtime di dalam app untuk Android (`web_runtime.rs`)
+Android 10+ melarang app menjalankan program hasil unduhan, jadi di HP (atau desktop dengan env `LAZYEDITOR_WEB_RUNTIMES=1` untuk pengembangan):
+- **Katalog:** `python` = Pyodide (CPython 3.14 di WebAssembly), `status` `not_installed`/`installing`/`installed`, `variant: "wasm"`. `node` tampil sebagai **JavaScript** dengan `status: "builtin"` (tanpa unduhan, tanpa tombol). `java` = `coming_soon`.
+- **`runtime_install("python")`:** mengunduh 5 file inti Pyodide 314.0.8 dari jsDelivr (±13,5 MB, masing-masing dikunci SHA-256) ke `runtimes/python/pyodide-314.0.8/` + marker. Event `runtime://progress` sama dengan instalasi native. `runtime_uninstall("python")` menghapusnya.
+- **Skema `lazyrt`** (`lazyrt://localhost/…`, di Windows/Android `http://lazyrt.localhost/…`; frontend memakai `convertFileSrc('', 'lazyrt')`):
+  - `GET /python/<file>`: hanya 5 file Pyodide yang dikunci (allowlist, tanpa traversal), `Access-Control-Allow-Origin: *`, MIME benar (`application/wasm`).
+  - `GET /stdin/<runId>`: menahan permintaan sampai ada baris untuk `input()` → `200` (teks), `204` (EOF/Stop), atau `202` setelah 20 dtk tanpa jawaban (worker meminta ulang; wry di Android memutus respons yang ditahan > 30 dtk).
+- **`webrun_stdin`** — **Args:** `{ "runId": "run-…", "line": "Budi" }` (`line: null` = EOF) → `null`. Baris yang datang sebelum worker meminta disimpan dulu.
+- **`webrun_end`** — **Args:** `{ "runId": "run-…" }` → `null`. Melepas `input()` yang masih menunggu (dengan EOF) dan menghapus slot.
+
+Frontend: `web-runner.js` + `workers/py-worker.js` / `workers/js-worker.js`, output di panel **Run** (`run-console.js`). File `.py` proyek disalin ke `/project` di worker agar `import` antar-file jalan; traceback hanya berisi frame pengguna.
+
 ---
 
 ## 6. One-Click Code Runner Command (`runner.rs`)

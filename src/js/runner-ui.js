@@ -14,6 +14,8 @@ import { parseRunOutput } from './run-problems.js';
 import * as problems from './problems.js';
 import * as output from './output.js';
 import { openAppMenu } from './menu.js';
+import * as web from './web-runner.js';
+import { initRunConsole } from './run-console.js';
 
 /** @type {{kind: string|null, tasks: {id: string, label: string}[], defaultTask: string|null}} */
 let project = { kind: null, tasks: [], defaultTask: null };
@@ -127,6 +129,7 @@ function setRunning(running, label = '') {
   btn.querySelector('.btn__icon').innerHTML = running ? ICONS.stop : ICONS.play;
   btn.querySelector('.btn__label').textContent = running ? 'Stop' : 'Run';
   btn.title = 'Stop (Shift+F5)';
+  document.getElementById('terminal-panel').classList.toggle('is-running', running);
   if (!running) updateRunTitle();
   document.getElementById('status-runtime').textContent = running ? `▶ ${label}` : '';
 }
@@ -147,13 +150,25 @@ async function offerInstall(runtimeId) {
   const name = info?.name ?? NAMES[runtimeId] ?? runtimeId;
   const hint = SYSTEM_HINT[runtimeId];
   const systemNote = hint ? ` Kamu juga bisa memasangnya dari ${hint}; LazyEditor otomatis memakainya.` : '';
-  if (IS_ANDROID) {
-    await choose({
-      title: `Run ${name} belum tersedia di Android`,
-      message: `Versi Android ini sudah bisa menulis, menyimpan, dan mencari kode, plus terminal shell Android. Menjalankan ${name} langsung di HP sedang disiapkan (lihat Roadmap). File kamu tetap tersimpan di folder Projects.`,
-      buttons: [{ label: 'Mengerti', value: 'ok', primary: true }],
+  if (IS_ANDROID && runtimeId === 'python') {
+    const size = info?.archiveSizeBytes ? ` (±${formatBytes(info.archiveSizeBytes)})` : '';
+    const choice = await choose({
+      title: 'Pasang Python untuk HP',
+      message: `Python ${info?.version ?? ''} jalan langsung di HP lewat WebAssembly. Unduh sekali${size}, setelah itu bisa dipakai offline.`,
+      buttons: [
+        { label: 'Batal', value: 'cancel' },
+        { label: 'Pasang & Jalankan', value: 'install', primary: true },
+      ],
     });
-    return false;
+    if (choice !== 'install') return false;
+    const manager = openRuntimeManager();
+    try {
+      await installRuntime('python');
+      manager.close();
+      return true;
+    } catch {
+      return false; // failure/cancel already reported by the Runtime Manager
+    }
   }
   if (!info?.available) {
     await choose({
@@ -185,12 +200,61 @@ async function offerInstall(runtimeId) {
   }
 }
 
+/** Android: Python/JavaScript run inside the app; output goes to the Run panel. */
+async function runInApp() {
+  let path = tabs.getActivePath();
+  if (!path) {
+    showToast('Buka file .py atau .js dulu, lalu tekan Run.', { type: 'warn' });
+    return;
+  }
+  busy = true;
+  try {
+    // Untitled buffers get their name (and so their language) when saved.
+    if (path.startsWith('untitled:') || (store.get('settings').autoSaveOnRun && editor.isDirty(path))) {
+      if (!(await tabs.saveTab(path))) return;
+      path = tabs.getActivePath();
+    }
+    const lang = web.languageOf(path);
+    if (!lang) {
+      await choose({
+        title: 'Belum bisa di-Run di HP',
+        message: `${path.split(/[\\/]/).pop()}: di HP, Run sudah bisa untuk Python (.py) dan JavaScript (.js). Java dan bahasa lain menyusul; untuk sekarang jalankan di LazyEditor laptop.`,
+        buttons: [{ label: 'Mengerti', value: 'ok', primary: true }],
+      });
+      return;
+    }
+    if (lang === 'python' && runtimeInfo('python')?.status !== 'installed' && !(await offerInstall('python'))) return;
+    runLabel = path.split(/[\\/]/).pop();
+    problems.clearRunProblems();
+    output.log('Run', `Menjalankan ${runLabel}`);
+    setRunning(true, runLabel);
+    await terminal.showPanelView('run');
+    await web.runFile(path, { done: finishInApp });
+  } catch (err) {
+    if (web.isRunning()) web.stop();
+    setRunning(false);
+    showError(err);
+  } finally {
+    busy = false;
+  }
+}
+
+function finishInApp(code, stderr) {
+  const found = code ? parseRunOutput(web.mapTracebackPaths(stderr)) : [];
+  problems.setRunProblems(found);
+  if (code === null) output.log('Run', `Dihentikan: ${runLabel}`);
+  else if (code === 0) output.log('Run', `Selesai: ${runLabel} (exit 0)`, 'ok');
+  else output.log('Run', `Gagal: ${runLabel} (exit ${code})${found.length ? ` · ${found.length} masalah, lihat Problems` : ''}`, 'err');
+  setRunning(false);
+}
+
 export async function run() {
   if (busy) return;
   if (store.get('running')) {
     showToast('Program masih berjalan — tekan Stop dulu.', { type: 'warn' });
     return;
   }
+  if (IS_ANDROID) return runInApp();
   let path = tabs.getActivePath();
   const task = effectiveTask();
   if (!path && !task) {
@@ -235,6 +299,10 @@ export async function run() {
 }
 
 export function stop() {
+  if (IS_ANDROID) {
+    web.stop(); // finishInApp resets the Run button
+    return;
+  }
   terminal.interrupt();
   // The shell aborts the rest of the line on ^C, so no "finished" marker will come.
   if (store.get('running')) {
@@ -247,11 +315,18 @@ export function stop() {
 
 export function initRunner() {
   btn = document.getElementById('run-btn');
+  initRunConsole();
   document.getElementById('run-menu-btn').addEventListener('click', showRunMenu);
   store.subscribe('workspace', refreshProject);
   // package.json / Cargo.toml may be created or renamed from the explorer.
   document.addEventListener('lazy:tree:refreshed', refreshProject);
   btn.addEventListener('click', () => (store.get('running') ? stop() : run()));
+  if (IS_ANDROID) {
+    // Python takes a while to start on a phone: load it while the user reads the file.
+    store.subscribe('activePath', (path) => {
+      if (path && web.languageOf(path) === 'python' && runtimeInfo('python')?.status === 'installed') web.warmPython();
+    });
+  }
   terminal.onRunFinished((exitCode) => {
     if (!store.get('running')) return;
     finishCapture(exitCode);

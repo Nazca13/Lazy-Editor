@@ -100,17 +100,22 @@
           <div class="welcome" id="welcome">
             <div class="welcome__inner">
               <h1 class="welcome__title">LazyEditor <span class="welcome__version" id="welcome-version"></span></h1>
-              <p class="welcome__tagline">Buka folder, tulis kode, tekan Run.</p>
+              <p class="welcome__tagline" id="welcome-tagline">Buka folder, tulis kode, tekan Run.</p>
               <div class="welcome__grid">
                 <section>
                   <h2 class="welcome__heading">Mulai</h2>
                   <ul class="welcome__links">
-                    <li><button class="link-btn" data-action="open-folder"><span data-icon="folder"></span>Buka folder…</button></li>
+                    <li><button class="link-btn" data-action="open-folder"><span data-icon="folder"></span><span id="welcome-open-label">Buka folder…</span></button></li>
                     <li class="desktop-only"><button class="link-btn" data-action="open-file"><span data-icon="file"></span>Buka file…</button></li>
-                    <li><button class="link-btn" data-action="open-sample"><span data-icon="play"></span>Coba contoh (Python, Java, JS)</button></li>
+                    <li><button class="link-btn" data-action="open-sample"><span data-icon="play"></span><span id="welcome-sample-label">Coba contoh (Python, Java, JS)</span></button></li>
                     <li><button class="link-btn" data-action="new-untitled"><span data-icon="filePlus"></span>File baru</button></li>
                     <li class="desktop-only"><button class="link-btn" data-action="open-runtimes"><span data-icon="terminal"></span>Pasang Python / Java</button></li>
+                    <li class="android-only"><button class="link-btn" data-action="open-runtimes"><span data-icon="terminal"></span>Runtime (Python, JavaScript)</button></li>
                   </ul>
+                </section>
+                <section class="welcome__recent is-hidden" id="welcome-recent">
+                  <h2 class="welcome__heading">Terakhir dibuka</h2>
+                  <ul class="welcome__links" id="welcome-recent-list"></ul>
                 </section>
                 <section class="welcome__shortcuts">
                   <h2 class="welcome__heading">Pintasan</h2>
@@ -133,6 +138,7 @@
             <div class="panel-tabs" role="tablist">
               <button class="panel-tab" data-panel-view="problems" role="tab">Problems <span class="panel-tab__badge" id="problems-badge"></span></button>
               <button class="panel-tab" data-panel-view="output" role="tab">Output</button>
+              <button class="panel-tab android-only" data-panel-view="run" role="tab">Run</button>
               <button class="panel-tab is-active" data-panel-view="terminal" role="tab">Terminal</button>
             </div>
             <div class="panel-view-actions" data-for="terminal">
@@ -141,8 +147,12 @@
             </div>
             <div class="spacer"></div>
             <div class="panel-view-actions" data-for="terminal">
-              <button class="btn btn--small btn--danger" data-action="stop" title="Stop (Shift+F5)">Stop</button>
+              <button class="btn btn--small btn--danger run-only" data-action="stop" title="Stop (Shift+F5)">Stop</button>
               <button class="icon-btn icon-btn--sm" data-action="clear-terminal" data-icon="clear" title="Bersihkan" aria-label="Bersihkan terminal"></button>
+            </div>
+            <div class="panel-view-actions" data-for="run">
+              <button class="btn btn--small btn--danger run-only" data-action="stop" title="Stop">Stop</button>
+              <button class="icon-btn icon-btn--sm" data-action="clear-run" data-icon="clear" title="Bersihkan" aria-label="Bersihkan output Run"></button>
             </div>
             <div class="panel-view-actions" data-for="output">
               <button class="icon-btn icon-btn--sm" data-action="clear-output" data-icon="clear" title="Bersihkan output" aria-label="Bersihkan output"></button>
@@ -155,6 +165,7 @@
           <div class="panel-body">
             <div class="panel-view" data-view="problems" id="problems-view"></div>
             <div class="panel-view" data-view="output" id="output-view" tabindex="0"></div>
+            <div class="panel-view run-console" data-view="run" id="run-view"></div>
             <div class="terminal-host panel-view" data-view="terminal" id="terminal-host"></div>
           </div>
         </section>

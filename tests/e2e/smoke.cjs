@@ -1,8 +1,48 @@
 // E2E smoke test of the LazyEditor frontend in Chrome with a mocked Tauri IPC layer.
 // Needs Playwright (not a project dependency) + Google Chrome, and `npm run dev` running:
 //   PLAYWRIGHT_MODULE=/path/to/node_modules/playwright npm run test:e2e
+// PYODIDE_DIR=<folder with the pinned Pyodide files> also runs real Python in the phone steps.
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const path = require('path');
+const http = require('http');
+const fs = require('fs');
+
+// Stand-in for the lazyrt:// scheme: runtime files + blocking stdin per run.
+const RT_PORT = 8702;
+const PYODIDE_DIR = process.env.PYODIDE_DIR;
+function startRuntimeServer() {
+  const waiting = new Map();
+  const queued = new Map();
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
+  const mime = { '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.zip': 'application/zip' };
+  const server = http.createServer((req, res) => {
+    const url = req.url.split('?')[0];
+    const [, kind, id] = url.split('/');
+    if (kind === 'stdin') {
+      const q = queued.get(id);
+      if (q?.length) { res.writeHead(200, cors); res.end(q.shift()); return; }
+      waiting.set(id, res);
+      // Like Rust on Android: release an unanswered read with 202 so the worker re-polls.
+      setTimeout(() => { if (waiting.get(id) === res) { waiting.delete(id); res.writeHead(202, cors); res.end(); } }, 1500);
+      return;
+    }
+    if (kind === 'input') {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        const w = waiting.get(id);
+        if (w) { waiting.delete(id); w.writeHead(200, cors); w.end(body); } else queued.set(id, [...(queued.get(id) ?? []), body]);
+        res.writeHead(200, cors);
+        res.end();
+      });
+      return;
+    }
+    const file = kind === 'python' && PYODIDE_DIR ? path.join(PYODIDE_DIR, path.basename(id ?? '')) : '';
+    if (file && fs.existsSync(file)) { res.writeHead(200, { ...cors, 'Content-Type': mime[path.extname(file)] ?? 'application/octet-stream' }); fs.createReadStream(file).pipe(res); }
+    else { res.writeHead(404, cors); res.end(); }
+  });
+  return new Promise((resolve) => server.listen(RT_PORT, '127.0.0.1', () => resolve(server)));
+}
 
 const URL = process.env.URL || 'http://127.0.0.1:1420/';
 const OUT = process.env.OUT || require('os').tmpdir();
@@ -27,7 +67,16 @@ const mock = () => {
   };
   window.__ptySend = send;
   let installed = false;
-  const catalog = () => ({
+  const android = /Android/.test(navigator.userAgent);
+  const androidCatalog = () => ({
+    platform: 'android-aarch64', manifestVersion: 'builtin-2026.12', fromCache: false, remoteError: null,
+    runtimes: [
+      { id: 'python', name: 'Python', version: '3.14', variant: 'wasm', status: installed ? 'installed' : 'not_installed', archiveSizeBytes: 13530536, installedSizeBytes: 13530536, installPath: null, binaryPath: null, description: 'Jalan langsung di HP (WebAssembly). Unduh sekali, lalu bisa dipakai offline.', available: true },
+      { id: 'java', name: 'Java', version: '21', variant: 'jlink', status: 'coming_soon', archiveSizeBytes: 0, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Segera hadir di HP.', available: false },
+      { id: 'node', name: 'JavaScript', version: 'bawaan', variant: 'webview', status: 'builtin', archiveSizeBytes: 0, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Jalan langsung di dalam app, tanpa unduhan.', available: true },
+    ],
+  });
+  const catalog = () => (android ? androidCatalog() : {
     platform: 'darwin-x86_64', manifestVersion: 'builtin-2026.12', fromCache: false, remoteError: null,
     runtimes: [
       { id: 'python', name: 'Python', version: '3.12.8', variant: 'native', status: installed ? 'installed' : 'not_installed', archiveSizeBytes: 18500000, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Portable CPython 3.12 siap pakai tanpa setup PATH.', available: true },
@@ -56,6 +105,8 @@ const mock = () => {
     open_new_window: ({ folder }) => { window.__newWindows = [...(window.__newWindows ?? []), folder]; return null; },
     startup_folder: () => null,
     menu_set_auto_save: () => null,
+    webrun_stdin: ({ runId, line }) => fetch(`http://127.0.0.1:8702/input/${runId}`, { method: 'POST', body: line ?? '' }).then(() => null),
+    webrun_end: () => null,
     app_check_update: () => ({ current: '0.1.0', latest: '0.2.0', newer: true, url: 'https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0' }),
     'plugin:opener|open_url': ({ url }) => { window.__opened = url; return null; },
     session_get: () => ({ lastWorkspace: null, openTabs: [], activeTab: null, sidebarOpen: true, sidebarWidth: 240, terminalOpen: false, terminalHeight: 230 }),
@@ -112,7 +163,7 @@ const mock = () => {
     metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
     transformCallback: (cb) => { const id = cbId++; window['_' + id] = cb; return id; },
     unregisterCallback: (id) => { delete window['_' + id]; },
-    convertFileSrc: (p) => p,
+    convertFileSrc: (p, protocol) => (protocol === 'lazyrt' ? `http://127.0.0.1:8702/${p}` : p),
     invoke: async (cmd, args) => {
       calls.push([cmd, args]);
       const h = handlers[cmd];
@@ -124,6 +175,7 @@ const mock = () => {
 };
 
 (async () => {
+  const rtServer = await startRuntimeServer();
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   const page = await browser.newPage({ viewport: { width: 1160, height: 740 } });
   const errors = [];
@@ -437,11 +489,41 @@ const mock = () => {
   await mp.waitForFunction(() => document.querySelector('.activitybar').getBoundingClientRect().height > 0);
   step('phone: bottom nav returns when the editor loses focus');
 
+  // Run on Android: install Python (WebAssembly) once, then it runs in the app.
   await mp.click('#run-btn');
-  await mp.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Android")');
-  await mp.screenshot({ path: path.join(OUT, 'p4-phone-run.png') });
-  await mp.click('.modal-scrim.is-open button:has-text("Mengerti")');
-  step('phone: Run explains Android status instead of failing');
+  await mp.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Pasang Python untuk HP")');
+  await mp.waitForTimeout(300);
+  await mp.screenshot({ path: path.join(OUT, 'p4-phone-install.png') });
+  await mp.click('.modal-scrim.is-open button:has-text("Pasang & Jalankan")');
+  await mp.waitForSelector('.panel-terminal[data-view="run"] .run-head:not(.is-hidden)');
+  if (PYODIDE_DIR) {
+    await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 120000 });
+    if (!(await mp.textContent('.run-console__out')).includes('Nama: ')) throw new Error('input() prompt not shown');
+    await mp.screenshot({ path: path.join(OUT, 'p4-phone-input.png') });
+    await mp.waitForTimeout(2000); // past one 202 re-poll
+    await mp.fill('.run-input__field', 'Budi');
+    await mp.keyboard.press('Enter');
+    await mp.waitForSelector('.run-head[data-state="err"]', { timeout: 30000 }); // the "(x)" typed earlier → NameError
+    const out = await mp.textContent('.run-console__out');
+    if (!out.includes('Halo Budi') || !out.includes("NameError: name 'x' is not defined")) throw new Error(`unexpected run output:\n${out}`);
+    if (out.includes('_pyodide') || out.includes('__lazy_run')) throw new Error('traceback shows LazyEditor internals');
+    await mp.waitForFunction(() => document.getElementById('problems-badge').textContent === '1');
+    if (await mp.$('.panel-terminal.is-running')) throw new Error('Stop still shown after the run ended');
+    await mp.screenshot({ path: path.join(OUT, 'p4-phone-run.png') });
+    // Second run: Python is already loaded and input() must reach this run, not the first.
+    await mp.click('#run-btn');
+    await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 30000 });
+    await mp.fill('.run-input__field', 'Ani');
+    await mp.keyboard.press('Enter');
+    await mp.waitForSelector('.run-head[data-state="err"]', { timeout: 30000 });
+    if (!(await mp.textContent('.run-console__out')).includes('Halo Ani')) throw new Error('second run did not get its input');
+    step('phone: Run installs Python once, input() asks inline, output + traceback in Run panel, Problems updated; second run reuses Python');
+  } else {
+    await mp.click('.panel-terminal[data-view="run"] [data-action="stop"]');
+    await mp.waitForSelector('.run-head[data-state="idle"]');
+    step('phone: Run installs Python once and opens the Run panel (set PYODIDE_DIR to execute real Python)');
+  }
+
 
   await mp.keyboard.press('Control+n');
   await mp.waitForSelector('.tab.is-active[data-path^="untitled:"]');
@@ -452,6 +534,29 @@ const mock = () => {
   await mp.click('.modal-scrim.is-open button:has-text("Simpan")');
   await mp.waitForSelector('.tab.is-active[data-path="/ws/baru.py"]');
   step('phone: new file → Save asks for a name and saves inside the project');
+
+  await mp.keyboard.press('Control+n');
+  await mp.waitForSelector('.tab.is-active[data-path^="untitled:"]');
+  await mp.evaluate(() => {
+    const view = document.querySelector('.cm-content').cmView?.view;
+    if (view) view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: 'console.log("halo", 1 + 1);\nconst n = prompt("Angka? ");\nconsole.log({ dobel: Number(n) * 2 });\n' } });
+  });
+  if (!(await mp.evaluate(() => document.querySelector('.cm-content').textContent.includes('prompt')))) {
+    await mp.click('.cm-content');
+    await mp.keyboard.insertText('console.log("halo", 1 + 1);\nconst n = prompt("Angka? ");\nconsole.log({ dobel: Number(n) * 2 });\n');
+  }
+  await mp.click('#run-btn');
+  await mp.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Simpan file")');
+  await mp.fill('.modal-scrim.is-open input', 'tes.js');
+  await mp.click('.modal-scrim.is-open button:has-text("Simpan")');
+  await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 20000 });
+  await mp.fill('.run-input__field', '21');
+  await mp.keyboard.press('Enter');
+  await mp.waitForSelector('.run-head[data-state="ok"]', { timeout: 20000 });
+  const jsOut = await mp.textContent('.run-console__out');
+  if (!jsOut.includes('halo 2') || !jsOut.includes('"dobel": 42')) throw new Error(`unexpected JS output:\n${jsOut}`);
+  await mp.screenshot({ path: path.join(OUT, 'p4-phone-js.png') });
+  step('phone: JavaScript runs in the app without install, prompt() answered in the Run panel');
 
   await mp.click('#app-menu-btn');
   await mp.waitForSelector('.app-menu .app-menu__item:has-text("Simpan Semua")');
@@ -476,6 +581,17 @@ const mock = () => {
   await mp.waitForTimeout(200);
   if (await mp.evaluate(() => window.__samples)) throw new Error('Open Folder on Android created the sample project');
   step('phone: Buka Proyek lists projects + "Proyek baru…" (empty folder), no sample files created');
+
+  await mp.click('.activitybar [data-action="open-runtimes"]');
+  await mp.waitForSelector('.modal-scrim.is-open .runtime-card');
+  await mp.waitForTimeout(350);
+  const phoneCards = await mp.$$eval('.runtime-card', (els) => els.map((e) => e.textContent));
+  if (!phoneCards.some((t) => t.includes('Python') && t.includes('Terpasang'))) throw new Error(`Python should be installed: ${phoneCards}`);
+  if (!phoneCards.some((t) => t.includes('JavaScript') && t.includes('Bawaan'))) throw new Error('JavaScript should be built in');
+  if (phoneCards.some((t) => /Installed|Coming Soon/.test(t))) throw new Error('runtime labels must be Indonesian');
+  await mp.screenshot({ path: path.join(OUT, 'p7-phone-runtimes.png') });
+  await mp.keyboard.press('Escape');
+  step('phone: Runtime Manager shows Python installed (WebAssembly), JavaScript built in, Java coming soon');
   await phone.close();
 
   if (errors.length) {
@@ -485,6 +601,7 @@ const mock = () => {
     console.log('no console/page errors');
   }
   await browser.close();
+  rtServer.close();
 })().catch((e) => {
   console.error('FAIL:', e.message);
   process.exit(1);

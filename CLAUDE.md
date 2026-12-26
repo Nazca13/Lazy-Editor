@@ -24,15 +24,16 @@ npm run tauri build        # release bundle (target ≤ 20 MB)
 - New npm packages / crates need a size/RAM justification.
 
 ## Layout
-- `src-tauri/src/`: `lib.rs` (builder, command registry, macOS menu), `error.rs` (`LazyError` → `ApiError {code,message,detail}`), `state.rs` (`AppState`, `lock`, `blocking`), `path_guard.rs`, `fs_ops.rs` (also `atomic_write`, `workspace_walker`), `search.rs`, `pty.rs`, `runtime_mgr.rs`, `runner.rs`, `settings.rs`.
+- `src-tauri/src/`: `lib.rs` (builder, command registry, macOS menu), `error.rs` (`LazyError` → `ApiError {code,message,detail}`), `state.rs` (`AppState`, `lock`, `blocking`), `path_guard.rs`, `fs_ops.rs` (also `atomic_write`, `workspace_walker`), `search.rs`, `pty.rs`, `runtime_mgr.rs`, `web_runtime.rs` (Android in-app runtimes), `runner.rs`, `settings.rs`.
 - `src/js/`: `main.js` (bootstrap, shortcuts, session, quit flow), `ipc.js`, `store.js` (pub/sub), `editor.js` (one `EditorView`, `Map<path, EditorState>`), `tabs.js` (document lifecycle), `file-tree.js`, `search-panel.js` (search + generic `openPicker` + Quick Open), `terminal.js`, `runtime-ui.js`, `runner-ui.js`, `settings-ui.js`, `command-palette.js`, `dialog.js` (modal/choose/confirm/prompt), `motion.js`, `toast.js`, `fuzzy.js`.
 - `src/styles/main.css` imports `tokens.css` (all colors), `motion.css`, `base.css`, `layout.css`, `components.css`.
 
 ## Non-obvious behavior
 - Untitled buffers use keys `untitled:<name>`; save-as calls `register_single_file` (dialog pick = consent), so files outside the workspace stay writable.
 - Run commands end with a private OSC `ESC]7770;<exit>BEL`; `terminal.js` swallows it and fires `onRunFinished` (Stop → Run). POSIX commands start with `\x15` (Ctrl+U).
-- Runtime manifest URL can be overridden with env `LAZYEDITOR_MANIFEST_URL` (HTTPS only). Artifacts are not hosted yet → installs fail with NETWORK_ERROR until `Nazca13/lazy-editor-runtimes` exists.
+- Runtime manifest defaults to the built-in list of official builds; env `LAZYEDITOR_MANIFEST_URL` (HTTPS only) overrides it.
 - Dev server is pinned to `127.0.0.1`: Node resolves `localhost` to `::1` and `tauri dev` then hangs silently.
 - macOS menu is custom (no "Close Window"; Quit emits `lazy://quit-requested`) so Cmd+W closes a tab and Cmd+Q respects unsaved changes.
 - New Window / Duplicate Workspace spawn a separate process with env `LAZYEDITOR_OPEN_FOLDER`; only normal launches register `tauri-plugin-single-instance` (a second launch focuses `main`).
+- Android runs code in-app (`web_runtime.rs` + `web-runner.js`): Pyodide files on the `lazyrt` scheme, stdin = sync XHR to `lazyrt://…/stdin/<run>` answered by `webrun_stdin`. wry on Android drops scheme responses held > 30 s, hence the 202 re-poll. `LAZYEDITOR_WEB_RUNTIMES=1` enables this on desktop for dev.
 - Target WebView floor is Safari 15 (macOS 12): avoid `color-mix()`, `:has()`, and other Safari 16+ CSS.

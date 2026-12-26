@@ -398,8 +398,7 @@ const SAMPLES: [(&str, &str); 3] = [
 ];
 
 /// `<app_data_dir>/Projects/Contoh`, seeded with one runnable file per language
-/// the first time. Also the default workspace on Android, where the system folder
-/// picker returns `content://` URIs instead of file paths.
+/// the first time ("Try sample" only; Open Folder never seeds it).
 #[tauri::command]
 pub async fn sample_workspace(state: State<'_, AppState>) -> LazyResult<PathOnly> {
     let dir = state.data_dir.join("Projects").join("Contoh");

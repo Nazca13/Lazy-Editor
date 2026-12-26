@@ -26,6 +26,7 @@ import { openAppMenu } from './menu.js';
 import { APP_VERSION, openAbout, checkForUpdates } from './about.js';
 import { initProblems } from './problems.js';
 import * as output from './output.js';
+import * as runConsole from './run-console.js';
 
 const IS_MAC = navigator.userAgent.includes('Mac');
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
@@ -142,6 +143,33 @@ const RECENT_LIMIT = 15;
 function pushRecent(kind, path) {
   recent[kind] = [path, ...recent[kind].filter((p) => p !== path)].slice(0, RECENT_LIMIT);
   scheduleSessionSave();
+  if (kind === 'folders') renderWelcomeRecent();
+}
+
+/** Welcome screen: the last few folders/projects, one tap to reopen. */
+function renderWelcomeRecent() {
+  const list = $('welcome-recent-list');
+  const frag = document.createDocumentFragment();
+  for (const path of recent.folders.slice(0, 5)) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.className = 'link-btn welcome__recent-item';
+    b.title = path;
+    b.dataset.recentPath = path;
+    const icon = document.createElement('span');
+    icon.innerHTML = ICONS.folder; // static SVG
+    const name = document.createElement('span');
+    name.className = 'welcome__recent-name';
+    name.textContent = path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+    const where = document.createElement('span');
+    where.className = 'welcome__recent-path';
+    where.textContent = IS_ANDROID ? 'Proyek' : path;
+    b.append(icon, name, where);
+    li.append(b);
+    frag.append(li);
+  }
+  list.replaceChildren(frag);
+  $('welcome-recent').classList.toggle('is-hidden', !recent.folders.length);
 }
 
 /** File > Open Recent: folders first, then files; missing entries are dropped on use. */
@@ -499,6 +527,7 @@ async function hydrate() {
   if (session) {
     recent.folders = session.recentFolders ?? [];
     recent.files = session.recentFiles ?? [];
+    renderWelcomeRecent();
   }
   if (startup !== null && startup !== undefined) {
     if (startup) await openFolder(startup, { restoring: true });
@@ -554,6 +583,7 @@ const actions = {
   'toggle-autosave': () => toggleAutoSave(),
   'show-problems': () => terminal.showPanelView('problems'),
   'clear-output': () => output.clearOutput(),
+  'clear-run': () => runConsole.clear(),
   'clear-problems': () => import('./problems.js').then((m) => m.clearRunProblems()),
   'close-panel': () => terminal.closePanel(),
   'quick-open': () => search.openQuickOpen(),
@@ -739,6 +769,15 @@ function init() {
   hydrateIcons();
   $('command-center-kbd').textContent = `${MOD}P`;
   $('welcome-version').textContent = `v${APP_VERSION}`;
+  if (IS_ANDROID) {
+    $('welcome-open-label').textContent = 'Buka proyek…';
+    $('welcome-sample-label').textContent = 'Coba contoh (Python, JavaScript)';
+    $('welcome-tagline').textContent = 'Tulis Python & JavaScript, tekan Run, langsung di HP.';
+  }
+  $('welcome-recent-list').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-recent-path]');
+    if (item) openFolder(item.dataset.recentPath);
+  });
   $('status-version').textContent = `v${APP_VERSION}`;
   renderWelcomeKeys();
   tabs.initTabs();
