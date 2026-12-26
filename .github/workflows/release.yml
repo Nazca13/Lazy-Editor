@@ -186,10 +186,19 @@ jobs:
           # The unsigned fallback is a debug build: drop its debug info (~3.6 GB per target).
           CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-            npx tauri android build --apk
-          else
-            npx tauri android build --apk --debug
+          set -o pipefail
+          mode=--debug
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then mode=""; fi
+          if ! npx tauri android build --apk $mode 2>&1 | tee build.log; then
+            # Job logs need a GitHub login; annotations are public, so surface the error there.
+            grep -iE "error|what went wrong|failed|exception" build.log | sed 's/\x1b\[[0-9;]*m//g' | tail -n 25 \
+              | awk 'BEGIN { ORS = "%0A" } { gsub("%", "%25"); print }' | sed 's/^/::error title=Build APK (errors)::/'
+            echo
+            tail -n 25 build.log | sed 's/\x1b\[[0-9;]*m//g' \
+              | awk 'BEGIN { ORS = "%0A" } { gsub("%", "%25"); print }' | sed 's/^/::error title=Build APK (tail)::/'
+            echo
+            df -h /
+            exit 1
           fi
           df -h /
       - name: Attach APK to the release
@@ -214,7 +223,9 @@ jobs:
           path: LazyEditor-android.apk
 
   publish:
-    needs: [create-release, desktop, android]
+    # Desktop installers go live without waiting for Android; the APK job uploads to
+    # the same release (published or not) whenever it succeeds.
+    needs: [create-release, desktop]
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release (download links go live)
