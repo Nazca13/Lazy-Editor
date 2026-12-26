@@ -1,5 +1,18 @@
 # On-Demand Runtime Manager Specification — LazyEditor
 
+> **Status v0.1.0 (berlaku):** LazyEditor tidak lagi bergantung pada repo `lazy-editor-runtimes`. Manifest bawaan (`builtin_manifest()` di `runtime_mgr.rs`) menunjuk langsung ke build resmi, dikunci SHA-256 dari checksum yang dipublikasikan tiap proyek:
+>
+> | Runtime | Versi | Sumber | Format |
+> |---|---|---|---|
+> | Python | 3.12.16 | [python-build-standalone](https://github.com/astral-sh/python-build-standalone) (`install_only_stripped`) | `.tar.gz` (semua OS) |
+> | Java | Temurin JDK 21.0.13 | [Adoptium](https://adoptium.net) | `.tar.gz` (macOS/Linux), `.zip` (Windows) |
+> | Node.js | 22.24.0 LTS | [nodejs.org](https://nodejs.org/dist/v22.24.0/) | `.tar.gz` (macOS/Linux), `.zip` (Windows) |
+>
+> Platform: `darwin-x86_64`, `darwin-aarch64`, `windows-x86_64`, `linux-x86_64`, `linux-aarch64`. Android belum punya build (tampil "Segera hadir"). C/C++, Go, Rust, Swift: "Segera hadir".
+> Format arsip mengikuti ekstensi URL (`.tar.zst`, `.tar.gz`/`.tgz`, `.zip`); ketiganya melewati proteksi Tar/Zip Slip, symlink, dan batas ukuran yang sama. `LAZYEDITOR_MANIFEST_URL` (HTTPS) tetap bisa dipakai untuk manifest sendiri; tanpa itu tidak ada manifest yang diunduh.
+> Memperbarui versi: ganti URL + SHA-256 + ukuran di `builtin_manifest()`, lalu jalankan `LAZY_RT_ARCHIVES=<folder arsip> cargo test official_archives -- --ignored`.
+
+
 Dokumen ini mendefinisikan secara lengkap bagaimana LazyEditor mencapai tujuan **"tinggal klik, langsung run"** sambil menjaga installer utama tetap di **5–20 MB**.
 
 ---

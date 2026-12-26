@@ -591,7 +591,7 @@ fn extract_zip_safe(file: fs::File, dest: &Path, max_bytes: u64) -> LazyResult<(
         let mut writer = fs::File::create(&out)?;
         // Read through a limit so a lying size header cannot exceed the budget.
         let budget = max_bytes.saturating_sub(total);
-        let written = std::io::copy(&mut (&mut entry).take(budget + 1), &mut writer)?;
+        let written = std::io::copy(&mut (&mut entry).take(budget.saturating_add(1)), &mut writer)?;
         total += written;
         if written > budget {
             return Err(too_big());
@@ -1310,6 +1310,44 @@ mod tests {
         let staging = dir.join("big");
         fs::create_dir_all(&staging).unwrap();
         assert!(matches!(extract_safe(&big, &staging, 1024, ArchiveKind::Zip), Err(LazyError::Extract(_))));
+    }
+
+    /// Black-box check of the real upstream builds for this machine:
+    /// `LAZY_RT_ARCHIVES=/dir cargo test official_archives -- --ignored` with
+    /// `python.*`, `node.*`, `java.*` downloaded from the URLs in builtin_manifest().
+    #[test]
+    #[ignore]
+    fn official_archives_install_and_run() {
+        let dir = PathBuf::from(std::env::var("LAZY_RT_ARCHIVES").expect("set LAZY_RT_ARCHIVES"));
+        let runtimes = temp("official");
+        let manifest = builtin_manifest();
+        for id in ["python", "node", "java"] {
+            let rt = manifest.runtimes.iter().find(|r| r.id == id).unwrap();
+            let art = &rt.artifacts[&platform()];
+            let archive = fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .find(|p| p.file_name().unwrap().to_string_lossy().starts_with(&format!("{id}.")))
+                .unwrap_or_else(|| panic!("{id} archive missing in {}", dir.display()));
+            verify_sha256(&archive, &art.sha256)
+                .unwrap_or_else(|_| panic!("{id}: SHA-256 differs from builtin manifest"));
+            let marker = install_archive(&archive, &runtimes, rt, art).unwrap_or_else(|e| panic!("{id}: {e}"));
+            let mut bins = vec![(marker.binary_path.clone(), if id == "java" { "-version" } else { "--version" })];
+            if let Some(javac) = &marker.compiler_path {
+                bins.push((javac.clone(), "-version"));
+            }
+            for (bin, flag) in bins {
+                let out = std::process::Command::new(&bin).arg(flag).output().unwrap_or_else(|e| panic!("{bin}: {e}"));
+                let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+                assert!(out.status.success(), "{bin} {flag} failed: {text}");
+                println!(
+                    "{id}: {} → {}",
+                    Path::new(&bin).file_name().unwrap().to_string_lossy(),
+                    text.lines().next().unwrap_or("")
+                );
+            }
+        }
     }
 
     #[test]

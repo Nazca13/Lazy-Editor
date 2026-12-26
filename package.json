@@ -2,6 +2,14 @@
   "name": "lazy-editor",
   "private": true,
   "version": "0.1.0",
+  "description": "Ultra-light code editor for laptops and phones: open a folder, write code, press Run.",
+  "license": "MIT",
+  "author": "Nazca13",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Nazca13/lazy-editor.git"
+  },
+  "homepage": "https://github.com/Nazca13/lazy-editor",
   "type": "module",
   "scripts": {
     "dev": "vite",

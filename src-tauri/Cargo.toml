@@ -3,6 +3,8 @@ name = "lazy-editor"
 version = "0.1.0"
 description = "Ultra-lightweight cross-platform code editor with on-demand runtimes"
 authors = ["Muhammad Diddar Al'Afzaal <Nazca13>"]
+license = "MIT"
+repository = "https://github.com/Nazca13/lazy-editor"
 edition = "2021"
 
 [lib]

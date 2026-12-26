@@ -143,6 +143,21 @@ Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hel
 - **Args:** `{}`
 - **Response:** `{ "path": "<path kanonik>" }` → frontend memanggil `set_workspace` dengan path ini.
 
+### 2.11 `close_workspace`
+**File > Tutup Folder**: menghapus root workspace dari path guard (file di folder itu tidak lagi bisa ditulis). Frontend menutup tab-nya lebih dulu.
+- **Args:** `{}` • **Response:** `null`
+
+### 2.12 `open_new_window` & `startup_folder`
+**File > Jendela Baru / Duplikat Workspace** menjalankan proses LazyEditor kedua (workspace, terminal, dan Run terpisah). Desktop saja; di HP mengembalikan `INVALID_INPUT`.
+- `open_new_window` **Args:** `{ "folder": null | "<path>" }` • **Response:** `null`
+- `startup_folder` **Response:** `null` = peluncuran normal (pulihkan sesi), `""` = jendela kosong, `"<path>"` = buka folder itu.
+
+### 2.13 `menu_set_auto_save`
+Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan berubah dari tempat lain. No-op di OS lain.
+- **Args:** `{ "checked": true }` • **Response:** `null`
+
+**Event `lazy://menu`** (macOS): payload = id aksi menu (`save-all`, `auto-save`, `close-folder`, `new-window`, `problems`, …), sama dengan id menu File di dalam app.
+
 ---
 
 ## 3. Search Commands (`search.rs`)
@@ -356,17 +371,32 @@ Tidak mem-spawn proses tersembunyi — mengembalikan *command line string* aman 
 ```json
 {
   "theme": "onedark",
+  "reducedMotion": false,
+  "editorFontFamily": "default",
   "editorFontSize": 14,
-  "terminalFontSize": 13,
+  "editorLineHeight": 16,
   "tabSize": 4,
   "useSpaces": true,
   "wordWrap": false,
+  "lineNumbers": true,
+  "highlightActiveLine": true,
+  "autoCloseBrackets": true,
+  "autocomplete": true,
+  "renderWhitespace": false,
+  "autoSave": true,
+  "autoSaveDelayMs": 1000,
+  "trimTrailingWhitespace": false,
+  "insertFinalNewline": false,
+  "terminalFontSize": 13,
+  "terminalCursorBlink": true,
   "autoSaveOnRun": true,
-  "reducedMotion": false
+  "clearTerminalOnRun": false
 }
 ```
-
 - `theme`: salah satu `onedark` (default), `aurora`, `midnight`, `arctic`, `mocha`, `paper`, `sepia`. Nilai lain dikembalikan ke default.
+- `editorFontFamily`: `default`, `jetbrains`, `fira`, `sf`, `cascadia`, `consolas`.
+- `editorLineHeight`: tinggi baris ×10 (10–25, 16 = 1,6). `autoSaveDelayMs`: 200–10.000.
+- `settings.json` lama tanpa kunci baru tetap terbaca; kunci yang hilang diisi default.
 
 ### 7.2 `settings_update`
 Menyimpan pembaruan parsial atau penuh secara atomik ke `settings.json`.
@@ -374,6 +404,8 @@ Menyimpan pembaruan parsial atau penuh secara atomik ke `settings.json`.
 - **Response:** objek settings final yang telah tersimpan.
 
 ### 7.3 `session_get` & `session_save`
+Field tambahan sejak v0.1.0: `recentFolders: string[]`, `recentFiles: string[]` (terbaru dulu, maks. 15; dipakai **File > Buka Terakhir**).
+
 Menyimpan state ringan aplikasi untuk *restore* instan pada boot berikutnya.
 ```json
 {

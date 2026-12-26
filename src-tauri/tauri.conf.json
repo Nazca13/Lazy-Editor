@@ -45,12 +45,20 @@
       "icons/icon.ico"
     ],
     "macOS": {
-      "minimumSystemVersion": "12.0"
+      "minimumSystemVersion": "12.0",
+      "signingIdentity": "-"
     },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       }
-    }
+    },
+    "publisher": "Nazca13",
+    "copyright": "Copyright \u00a9 2026 Nazca13. MIT License.",
+    "category": "DeveloperTool",
+    "shortDescription": "Code editor ringan: buka folder, tulis kode, tekan Run.",
+    "longDescription": "LazyEditor adalah code editor ringan untuk laptop dan HP dengan Run 1-klik untuk Python, Java, dan JavaScript, terminal terintegrasi, 7 tema, dan runtime portable resmi.",
+    "homepage": "https://github.com/Nazca13/lazy-editor",
+    "license": "MIT"
   }
 }

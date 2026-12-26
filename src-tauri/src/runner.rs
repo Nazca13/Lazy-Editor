@@ -32,7 +32,7 @@ impl Shell {
         }
     }
 
-    fn quote(self, s: &str) -> String {
+    pub(crate) fn quote(self, s: &str) -> String {
         match self {
             Self::Posix => posix_quote(s),
             Self::PowerShell => ps_quote(s),
@@ -43,10 +43,10 @@ impl Shell {
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct RunCommand {
-    language: &'static str,
-    runtime_id: &'static str,
-    command: String,
-    display_label: String,
+    pub(crate) language: &'static str,
+    pub(crate) runtime_id: &'static str,
+    pub(crate) command: String,
+    pub(crate) display_label: String,
 }
 
 /// `'...'` with every `'` closed, escaped and reopened: nothing inside is expanded.
@@ -69,7 +69,7 @@ pub fn ps_quote(s: &str) -> String {
     out
 }
 
-fn finish(shell: Shell, body: String) -> String {
+pub(crate) fn finish(shell: Shell, body: String) -> String {
     match shell {
         // ^U clears anything half-typed at the prompt before our command.
         Shell::Posix => format!("\u{15}{body}; printf '\\033]{DONE_OSC};%s\\007' \"$?\"\r"),
@@ -164,7 +164,7 @@ pub fn java_source_root(file: &Path, package: Option<&str>) -> PathBuf {
 /// The command is typed into an interactive line editor (zsh ZLE / readline /
 /// PSReadLine), where control bytes such as ^U, ^C, ESC or DEL act as editing keys
 /// and defeat any quoting, so paths containing them are refused.
-fn reject_control_chars(parts: &[&str]) -> LazyResult<()> {
+pub(crate) fn reject_control_chars(parts: &[&str]) -> LazyResult<()> {
     if parts.iter().any(|s| s.chars().any(char::is_control)) {
         return Err(LazyError::InvalidInput(
             "Path file/folder berisi karakter kontrol tersembunyi; ganti namanya sebelum Run.".into(),
@@ -174,13 +174,13 @@ fn reject_control_chars(parts: &[&str]) -> LazyResult<()> {
 }
 
 /// Interpreter (and compiler for Java) chosen for a run.
-struct Toolchain {
-    runner: String,
-    compiler: Option<String>,
-    label: String,
+pub(crate) struct Toolchain {
+    pub(crate) runner: String,
+    pub(crate) compiler: Option<String>,
+    pub(crate) label: String,
 }
 
-const EXE_EXTS: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
+pub(crate) const EXE_EXTS: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
 
 /// First `name` found in `dirs` (directory order wins, so earlier dirs take priority).
 pub fn find_executable(names: &[&str], dirs: &[PathBuf]) -> Option<PathBuf> {
@@ -219,7 +219,7 @@ fn child_dirs(parent: &Path, tail: &str) -> Vec<PathBuf> {
 
 /// PATH plus the usual install locations. GUI apps on macOS get a minimal PATH,
 /// so Homebrew / python.org / nvm folders are added explicitly.
-fn search_dirs(runtime_id: &str) -> Vec<PathBuf> {
+pub(crate) fn search_dirs(runtime_id: &str) -> Vec<PathBuf> {
     let env_path = |k: &str| std::env::var_os(k).map(PathBuf::from);
     let home = env_path("HOME").or_else(|| env_path("USERPROFILE"));
     let mut dirs = Vec::new();
@@ -236,14 +236,28 @@ fn search_dirs(runtime_id: &str) -> Vec<PathBuf> {
         }
     }
     if cfg!(target_os = "macos") {
-        for d in ["/opt/homebrew/bin", "/usr/local/bin", "/opt/homebrew/opt/openjdk/bin", "/usr/local/opt/openjdk/bin"]
-        {
+        for d in [
+            "/opt/homebrew/bin",
+            "/usr/local/bin",
+            "/opt/homebrew/opt/openjdk/bin",
+            "/usr/local/opt/openjdk/bin",
+            "/usr/local/go/bin",
+        ] {
             dirs.push(PathBuf::from(d));
         }
         dirs.push(PathBuf::from("/Library/Frameworks/Python.framework/Versions/Current/bin"));
     }
     if let Some(home) = &home {
-        for d in [".local/bin", ".pyenv/shims", ".volta/bin", ".asdf/shims", ".nodenv/shims"] {
+        for d in [
+            ".local/bin",
+            ".pyenv/shims",
+            ".volta/bin",
+            ".asdf/shims",
+            ".nodenv/shims",
+            ".cargo/bin",
+            "go/bin",
+            ".bun/bin",
+        ] {
             dirs.push(home.join(d));
         }
         dirs.extend(child_dirs(&home.join(".nvm/versions/node"), "bin"));
@@ -255,6 +269,7 @@ fn search_dirs(runtime_id: &str) -> Vec<PathBuf> {
     if cfg!(windows) {
         if let Some(pf) = env_path("ProgramFiles") {
             dirs.push(pf.join("nodejs"));
+            dirs.push(pf.join("Go").join("bin"));
             for vendor in ["Eclipse Adoptium", "Java", "Microsoft", "Zulu", "Amazon Corretto"] {
                 dirs.extend(child_dirs(&pf.join(vendor), "bin"));
             }
@@ -263,7 +278,7 @@ fn search_dirs(runtime_id: &str) -> Vec<PathBuf> {
             dirs.extend(child_dirs(&local.join("Programs").join("Python"), ""));
         }
     } else {
-        for d in ["/usr/local/bin", "/usr/bin", "/bin", "/snap/bin"] {
+        for d in ["/usr/local/bin", "/usr/bin", "/bin", "/snap/bin", "/usr/local/go/bin"] {
             dirs.push(PathBuf::from(d));
         }
     }
@@ -298,10 +313,10 @@ fn system_toolchain(runtime_id: &str, dirs: &[PathBuf]) -> Option<Toolchain> {
 }
 
 /// Where to look for system toolchains (injected so tests do not depend on the machine).
-type SystemDirs = fn(&str) -> Vec<PathBuf>;
+pub(crate) type SystemDirs = fn(&str) -> Vec<PathBuf>;
 
 /// Bundled LazyEditor runtime first, then whatever is already installed on the computer.
-fn resolve_toolchain(
+pub(crate) fn resolve_toolchain(
     runtimes_dir: &Path,
     runtime_id: &str,
     label: &str,
@@ -324,7 +339,7 @@ fn short_hash(s: &str) -> String {
     Sha256::digest(s.as_bytes()).iter().take(6).map(|b| format!("{b:02x}")).collect()
 }
 
-fn build(
+pub(crate) fn build(
     scope: &Scope,
     runtimes_dir: &Path,
     java_build_root: &Path,
@@ -379,11 +394,15 @@ fn build(
     Ok(RunCommand { language, runtime_id, command, display_label: format!("{} • {name}", tool.label) })
 }
 
+/// `task`: `None` = automatic (project task when the workspace is a project,
+/// otherwise the active file), `"file"` = the active file, or a task id from
+/// `runner_detect_project` (e.g. `script:dev`, `cargo:run`).
 #[tauri::command]
 pub async fn runner_build_command(
     state: State<'_, AppState>,
-    file_path: String,
+    file_path: Option<String>,
     session_id: String,
+    task: Option<String>,
 ) -> LazyResult<RunCommand> {
     if !lock(&state.ptys).contains_key(&session_id) {
         return Err(LazyError::NotFound(format!("Sesi terminal {session_id}")));
@@ -392,9 +411,29 @@ pub async fn runner_build_command(
     let runtimes_dir = state.runtimes_dir();
     let java_build_root = state.tmp_dir().join("java-build");
     blocking(move || {
-        build(&scope, &runtimes_dir, &java_build_root, Path::new(&file_path), Shell::current(), search_dirs)
+        let shell = Shell::current();
+        let project_task = match task.as_deref() {
+            Some("file") => None,
+            Some(id) => Some(id.to_string()),
+            None => scope.root.as_deref().and_then(|root| crate::project::detect(root).default_task),
+        };
+        if let Some(id) = project_task {
+            let root = scope.root()?.to_path_buf();
+            return crate::project::build_task(&root, &id, shell, &runtimes_dir, search_dirs);
+        }
+        let file = file_path.ok_or_else(|| {
+            LazyError::InvalidInput("Buka file .py, .java, atau .js, atau buka folder proyek, lalu tekan Run.".into())
+        })?;
+        build(&scope, &runtimes_dir, &java_build_root, Path::new(&file), shell, search_dirs)
     })
     .await
+}
+
+/// What the Run button can do in the current workspace (for its menu).
+#[tauri::command]
+pub async fn runner_detect_project(state: State<'_, AppState>) -> LazyResult<crate::project::ProjectInfo> {
+    let scope = state.scope();
+    blocking(move || Ok(scope.root.as_deref().map(crate::project::detect).unwrap_or_default())).await
 }
 
 #[cfg(test)]

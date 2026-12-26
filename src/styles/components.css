@@ -2042,3 +2042,26 @@ html.is-mac #app-menu-btn {
     display: none;
   }
 }
+
+/* ---------- Split Run button ---------- */
+.run-split {
+  display: inline-flex;
+}
+
+.run-split .btn--run:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.btn--run-menu {
+  min-width: 0;
+  width: 24px;
+  padding: 0;
+  margin-left: 1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.btn--run.is-running + .btn--run-menu {
+  background-color: var(--status-err);
+}

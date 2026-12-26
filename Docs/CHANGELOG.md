@@ -2,7 +2,25 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — Fase 1 MVP (`v0.1.0`)
+## [0.1.0] — 2026-12-26
+
+### Added (rilis publik)
+- **Runtime Manager memakai build resmi** (tanpa repo manifest terpisah): Python 3.12.16 (python-build-standalone), Temurin JDK 21.0.13, Node.js 22.24.0 LTS untuk macOS Intel/ARM, Windows, Linux x64/ARM64, terkunci SHA-256. Ekstraksi `.tar.gz` dan `.zip` (Zip Slip, symlink, dan zip-bomb diblokir). Error "Manifest HTTP 404" hilang. Diverifikasi dengan arsip asli (`official_archives_install_and_run`).
+- **Smart Run**: tombol Run mengenali `package.json` (npm/pnpm/yarn/bun, install otomatis bila `node_modules` belum ada), `Cargo.toml`, `go.mod`, `gradlew`, `manage.py`; menu ▾ untuk memilih script atau file aktif (diingat per proyek). Command `runner_detect_project`; `runner_build_command` menerima `task`.
+- **Menu File lengkap** (native macOS + menu dalam app): File Teks Baru, File Baru, Jendela Baru, Buka File/Folder, Buka Terakhir, Duplikat Workspace, Simpan, Simpan Sebagai, Simpan Semua, Auto Save, Kembalikan File, Tutup Editor/Folder/Jendela. Menu View dan Run di macOS.
+- **Auto Save** (aktif bawaan): setelah jeda mengetik, saat pindah tab, dan saat jendela tidak aktif.
+- **Panel Problems & Output**: error sintaks real-time (pohon Lezer) + error dari Run (Python traceback, javac, Node), klik untuk lompat; log Run/exit code/runtime.
+- **Pengaturan lengkap** berkategori dengan pencarian: font, jarak baris, nomor baris, sorot baris aktif, kurung otomatis, autocomplete, tampilkan spasi, jeda Auto Save, rapikan spasi & baris akhir saat simpan, kursor terminal, bersihkan terminal sebelum Run, reset ke bawaan.
+- Runtime "Segera hadir": C/C++, Go, Rust, Swift. Ikon file Swift.
+- LICENSE MIT (Nazca13), metadata bundle (publisher, kategori, deskripsi), tanda tangan ad-hoc macOS.
+- Rilis GitHub dengan nama file tetap (`LazyEditor-windows-x64-setup.exe`, `LazyEditor-macos-universal.dmg`, `LazyEditor-linux-amd64.deb`, `LazyEditor-android.apk`, …) dan publikasi otomatis setelah semua build sukses.
+
+### Fixed (rilis publik)
+- Overflow `budget + 1` saat ekstraksi zip tanpa batas (di build rilis membuat file terekstrak kosong).
+- Context menu berkedip di pojok kiri atas saat muncul (animasi `transform` menimpa posisi).
+- `showToast` belum di-import di `main.js` (ditemukan E2E).
+
+## [Unreleased → 0.1.0] — Fase 1 MVP
 ### Added (2026-12-26 — implementasi awal seluruh Sprint 1–5)
 - **Backend Rust:** `error.rs` (15 kode `ApiError`), `state.rs`, `path_guard.rs` (canonicalize + `starts_with`, proteksi symlink & root), `fs_ops.rs` (atomic write `.tmp → fsync → rename`, guard biner/15 MB, CRUD, Quick Open list), `search.rs` (`ignore` + regex, kolom UTF-16), `pty.rs` (reader thread + batcher 16ms/16KB via `Channel`, aman untuk UTF-8 terpotong), `runtime_mgr.rs` (manifest cache/built-in, download HTTPS streaming + cancel + batas +10%, SHA-256 constant-time, ekstraksi anti Tar Slip, swap atomik + rollback, marker), `runner.rs` (quoting POSIX/PowerShell, deteksi `package`/main class Java, `-sourcepath`), `settings.rs` (settings/session atomik + fallback default).
 - **Frontend Vanilla JS/CSS:** app shell Obsidian/Paper, CodeMirror 6 multi-tab dengan cache `EditorState`, lazy grammar Python/Java/JSON/Markdown, sliding tab indicator GPU, file tree lazy + context menu, workspace search, Quick Open, terminal xterm.js lazy + RAF write queue + multi-tab, ghost splitter, Runtime Manager (`scaleX` progress + shimmer), Run/Stop 1-klik + prompt install, Settings, Command Palette, toast, session restore, konfirmasi perubahan belum disimpan saat tutup tab/keluar.

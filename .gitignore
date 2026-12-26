@@ -38,3 +38,6 @@ keystore.properties
 
 # Local release artifacts (copied from build outputs)
 release-artifacts/
+
+# Design reference screenshots (not shipped)
+/image.png

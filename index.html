@@ -24,10 +24,13 @@
         </button>
         <div class="titlebar__right" data-tauri-drag-region>
           <button class="icon-btn" data-action="toggle-terminal" data-icon="panel" title="Terminal (Ctrl/Cmd+J)" aria-label="Tampilkan/sembunyikan terminal"></button>
-          <button class="btn btn--run btn-motion" id="run-btn" title="Run (F5 / Ctrl/Cmd+Enter)">
-            <span class="btn__icon" data-icon="play"></span>
-            <span class="btn__label">Run</span>
-          </button>
+          <div class="run-split">
+            <button class="btn btn--run btn-motion" id="run-btn" title="Run (F5 / Ctrl/Cmd+Enter)">
+              <span class="btn__icon" data-icon="play"></span>
+              <span class="btn__label">Run</span>
+            </button>
+            <button class="btn btn--run btn--run-menu" id="run-menu-btn" data-icon="chevronDown" title="Pilih apa yang dijalankan" aria-label="Pilih apa yang dijalankan" aria-haspopup="menu"></button>
+          </div>
         </div>
       </header>
 

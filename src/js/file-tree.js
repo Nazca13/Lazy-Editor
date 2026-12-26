@@ -119,6 +119,8 @@ export async function refresh() {
     return;
   }
   renderRoot(entries);
+  // Root changed (new package.json, Cargo.toml…): let the Run button re-detect the project.
+  document.dispatchEvent(new CustomEvent('lazy:tree:refreshed'));
 }
 
 function renderRoot(entries) {

@@ -12,7 +12,8 @@ Peta jalan bertahap agar LazyEditor tetap fokus, cepat rilis, dan tidak terjebak
 - [x] Runtime: portable (Runtime Manager) **atau** runtime yang sudah terpasang di komputer (PATH, Homebrew, pyenv, nvm, Volta, SDKMAN, JDK vendor umum).
 - [x] Layout editor standar, 7 tema berwarna dengan transisi fade, ikon per jenis file, drag-and-drop, proyek contoh.
 - [x] CI (test di 3 OS), workflow rilis (installer + APK ke GitHub Releases), security scan Strix.
-- [ ] Hosting artefak runtime portable + `runtime-manifest.json` di `Nazca13/lazy-editor-runtimes`.
+- [x] Runtime portable dari build resmi (Python, Temurin JDK, Node.js) langsung di manifest bawaan.
+- [x] Smart Run proyek (npm/pnpm/yarn/bun, cargo, go, gradle, Django), menu File lengkap, Auto Save, Problems/Output, Pengaturan lengkap.
 - [ ] Code signing Apple Developer ID + notarization, Authenticode Windows.
 - [ ] QA manual di perangkat fisik (macOS Intel/ARM, Windows 10/11) dan audit 60 fps.
 
@@ -46,6 +47,6 @@ Peta jalan bertahap agar LazyEditor tetap fokus, cepat rilis, dan tidak terjebak
 - Opsional **Tree-sitter** di Rust untuk outline simbol/fungsi ultra-cepat tanpa menjalankan LSP berat.
 - Auto-update ringan berbasis Tauri Updater plugin (signed release).
 - **Evaluasi ulang item yang ditunda:**
-  - **iOS:** Jika demand tinggi, pertimbangkan build terpisah berfokus **WASM (Pyodide) + klien SSH bawaan** ke VPS/laptop pengguna (mengingat batasan App Store & biaya Apple Developer $99/tahun).
+  - **iOS (`.ipa`):** butuh akun Apple Developer ($99/tahun) untuk TestFlight/App Store; `.ipa` tanpa tanda tangan tidak bisa dipasang. Jika demand tinggi, pertimbangkan build terpisah berfokus **WASM (Pyodide) + klien SSH bawaan** ke VPS/laptop pengguna (mengingat batasan App Store & biaya Apple Developer $99/tahun).
   - **Claude Code / AI CLI Integration:** Evaluasi integrasi setelah core editor matang (dengan catatan resmi kompatibilitas minimal macOS 13.0 Ventura untuk installer native Claude Code).
   - **Code Signing & Notarization:** Sertifikat Apple Developer / Windows Authenticode agar bebas peringatan Gatekeeper/SmartScreen saat distribusi luas.

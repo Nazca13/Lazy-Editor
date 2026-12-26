@@ -1,6 +1,7 @@
 mod error;
 mod fs_ops;
 mod path_guard;
+mod project;
 mod pty;
 mod runner;
 mod runtime_mgr;
@@ -122,11 +123,8 @@ fn install_macos_menu(app: &mut tauri::App, auto_save: bool) -> tauri::Result<()
     app.set_menu(Menu::with_items(app, &[&app_menu, &file, &edit, &view, &run, &window])?)?;
     app.on_menu_event(|handle, event| {
         let id = event.id().as_ref();
-        let result = if id == "quit" {
-            handle.emit("lazy://quit-requested", ())
-        } else {
-            handle.emit("lazy://menu", id)
-        };
+        let result =
+            if id == "quit" { handle.emit("lazy://quit-requested", ()) } else { handle.emit("lazy://menu", id) };
         if let Err(e) = result {
             eprintln!("[menu] event {id} failed: {e}");
         }
@@ -195,6 +193,7 @@ pub fn run() {
             runtime_mgr::runtime_cancel_install,
             runtime_mgr::runtime_uninstall,
             runner::runner_build_command,
+            runner::runner_detect_project,
             settings::settings_get,
             settings::settings_update,
             settings::session_get,

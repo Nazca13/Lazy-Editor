@@ -1,198 +1,207 @@
 <p align="center">
-  <img src="src/assets/logo.png" width="96" height="96" alt="Logo LazyEditor" />
+  <img src="src/assets/logo.png" width="112" height="112" alt="Logo LazyEditor" />
 </p>
 
 <h1 align="center">LazyEditor</h1>
 
 <p align="center">
-  Code editor ringan untuk belajar dan ngoding di laptop maupun HP.<br />
-  Buka folder, tulis kode, tekan <b>Run</b>.
+  Code editor ringan untuk belajar dan ngoding, di laptop maupun HP.<br />
+  Buka folder, tulis kode, tekan <b>Run</b>. Selesai.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Nazca13/lazy-editor/releases/latest"><b>Download</b></a> ·
-  <a href="#mulai-dalam-1-menit">Mulai</a> ·
-  <a href="#pintasan-keyboard">Pintasan</a> ·
-  <a href="#untuk-developer">Developer</a> ·
-  <a href="Docs/README.md">Dokumentasi</a>
+  <a href="https://github.com/Nazca13/Lazy-Editor/releases/latest"><img alt="Rilis terbaru" src="https://img.shields.io/github/v/release/Nazca13/Lazy-Editor?label=rilis&color=528bff"></a>
+  <a href="https://github.com/Nazca13/Lazy-Editor/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Nazca13/Lazy-Editor/ci.yml?label=CI"></a>
+  <a href="LICENSE"><img alt="Lisensi MIT" src="https://img.shields.io/badge/lisensi-MIT-98c379"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-c678dd">
 </p>
 
 ---
 
-LazyEditor dibangun dengan **Tauri 2 (Rust)**, UI **Vanilla JS/CSS**, editor **CodeMirror 6**, dan terminal **xterm.js**. Installer desktop kecil (target ≤ 20 MB) karena compiler tidak ikut dibundel: LazyEditor memakai Python/Java/Node.js yang sudah ada di komputer, atau mengunduh versi portable saat kamu membutuhkannya.
+## ⬇️ Download
 
-> **Status:** `v0.1.0` (pra-rilis). Desktop sudah bisa dipakai penuh; Android sudah bisa menulis kode, mengelola file, dan memakai terminal shell. Lihat [Roadmap](Docs/ROADMAP.md).
+Pilih perangkatmu, klik, pasang. Tidak perlu setup apa pun.
 
-## Download
-
-Ambil file sesuai perangkatmu di halaman **[Releases](https://github.com/Nazca13/lazy-editor/releases/latest)**:
-
-| Perangkat | File | Cara pasang |
+| Perangkat | Download langsung | Ukuran kira-kira |
 |---|---|---|
-| macOS 12+ (Intel & Apple Silicon) | `LazyEditor_<versi>_universal.dmg` | Buka `.dmg`, seret **LazyEditor** ke **Applications**. |
-| Windows 10/11 (64-bit) | `LazyEditor_<versi>_x64-setup.exe` atau `.msi` | Jalankan installer. WebView2 dipasang otomatis bila belum ada. |
-| Linux (Ubuntu 22.04+ dan sejenisnya) | `.AppImage` / `.deb` / `.rpm` | AppImage: `chmod +x` lalu jalankan. `.deb`: `sudo apt install ./LazyEditor_*.deb`. |
-| Android 7.0+ (ARM64) | `LazyEditor_<versi>_android.apk` | Buka file APK di HP, izinkan "instal dari sumber ini", lalu pasang. |
+| **Windows** 10/11 (64-bit) | [**LazyEditor-windows-x64-setup.exe**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) · [`.msi`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) | ± 5 MB |
+| **macOS** 12+ (Intel & Apple Silicon) | [**LazyEditor-macos-universal.dmg**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) | ± 9 MB |
+| **Linux** Ubuntu/Debian | [**LazyEditor-linux-amd64.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) · [`.AppImage`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [`.rpm`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) | ± 7 MB |
+| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) | ± 20–200 MB |
+| **iPhone / iPad** | Belum tersedia (lihat [FAQ](#-faq)) | |
 
-**Peringatan keamanan saat pertama dibuka.** Rilis awal belum ditandatangani sertifikat Apple/Microsoft:
+Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/releases).
 
-- **macOS:** klik kanan aplikasi → **Open** → **Open**. Atau jalankan `xattr -dr com.apple.quarantine /Applications/LazyEditor.app`.
-- **Windows:** di layar SmartScreen pilih **More info** → **Run anyway**.
+### Cara pasang
 
-## Mulai dalam 1 menit
+<details>
+<summary><b>Windows</b></summary>
 
-1. Buka LazyEditor, lalu klik **Coba contoh**. Folder `Contoh` berisi `hello.py`, `Hello.java`, dan `hello.js` langsung terbuka.
-2. Pilih salah satu file, tekan **Run** (atau `F5`). Program berjalan di terminal bawah dan kamu bisa mengetik input.
-3. Untuk proyekmu sendiri: **Buka folder** (`Ctrl/Cmd+O`) atau seret folder ke jendela LazyEditor.
+1. Jalankan `LazyEditor-windows-x64-setup.exe`.
+2. Kalau muncul layar biru **"Windows protected your PC"**, klik **More info** → **Run anyway**. Peringatan ini muncul karena installer belum memakai sertifikat berbayar.
+3. Ikuti installer. WebView2 (komponen bawaan Windows) dipasang otomatis kalau belum ada.
+</details>
 
-### Dari mana Python, Java, dan Node.js?
+<details>
+<summary><b>macOS</b></summary>
 
-Saat kamu menekan Run, LazyEditor mencari runtime dengan urutan berikut:
+1. Buka `LazyEditor-macos-universal.dmg`, seret **LazyEditor** ke folder **Applications**.
+2. Saat pertama dibuka, macOS mungkin bilang app "tidak bisa diverifikasi". Klik kanan **LazyEditor** di Applications → **Open** → **Open**.
+   Di macOS 15 Sequoia: buka **System Settings → Privacy & Security**, gulir ke bawah, klik **Open Anyway**.
+3. Masih ditolak? Jalankan sekali di Terminal: `xattr -dr com.apple.quarantine /Applications/LazyEditor.app`
+</details>
 
-1. **Runtime portable LazyEditor** yang dipasang lewat Runtime Manager (ikon kotak di sidebar kiri).
-2. **Runtime yang sudah terpasang di komputer**: Python dari python.org, Homebrew, atau pyenv; JDK dari Adoptium, Oracle, Microsoft, Homebrew, atau SDKMAN; Node.js dari nodejs.org, Homebrew, nvm, atau Volta.
-3. Kalau tidak ada keduanya, LazyEditor menawarkan pemasangan dan menunjukkan tempat mengunduhnya.
+<details>
+<summary><b>Linux</b></summary>
 
-| File | Dijalankan dengan |
+- `.deb` (Ubuntu, Debian, Mint, Pop!_OS): `sudo apt install ./LazyEditor-linux-amd64.deb`
+- `.AppImage` (distro apa saja): `chmod +x LazyEditor-linux-x86_64.AppImage && ./LazyEditor-linux-x86_64.AppImage`
+- `.rpm` (Fedora, openSUSE): `sudo dnf install ./LazyEditor-linux-x86_64.rpm`
+</details>
+
+<details>
+<summary><b>Android</b></summary>
+
+1. Download `LazyEditor-android.apk` dari HP.
+2. Buka file-nya. Kalau diminta, izinkan **"Instal dari sumber ini"** untuk browser atau file manager-mu.
+3. Pasang, lalu buka **LazyEditor** dari layar utama.
+
+Di Android kamu bisa menulis kode, mengelola file, mencari, memakai terminal shell Android, dan semua tema. Menjalankan Python/Java/Node langsung di HP sedang disiapkan (lihat [Roadmap](Docs/ROADMAP.md)).
+</details>
+
+---
+
+## 🚀 Mulai dalam 1 menit
+
+1. Buka LazyEditor → klik **Coba contoh**. Folder berisi `hello.py`, `Hello.java`, dan `hello.js` langsung terbuka.
+2. Tekan **Run** (atau `F5`). Program berjalan di terminal bawah dan kamu bisa mengetik input.
+3. Untuk proyekmu sendiri: **Buka folder** (`Ctrl/Cmd+O`) atau seret folder ke jendela.
+
+### Tombol Run tahu harus menjalankan apa
+
+Tidak perlu mengetik perintah. LazyEditor membaca folder proyekmu:
+
+| Di folder proyek ada… | Tombol Run menjalankan |
 |---|---|
-| `.py` | `python3` (Windows: `python` / `py`), output tanpa buffer agar `input()` langsung tampil |
-| `.java` | `javac` lalu `java`. Mendukung `package`, kelas lain di folder yang sama, dan `Scanner(System.in)`. File `.class` disimpan di folder data aplikasi, bukan di proyekmu. |
-| `.js`, `.mjs`, `.cjs` | `node` |
+| `package.json` dengan script `dev` / `start` / `serve` | `npm run dev` (atau `pnpm` / `yarn` / `bun` sesuai lockfile). Kalau `node_modules` belum ada, otomatis `install` dulu. |
+| `Cargo.toml` | `cargo run` |
+| `go.mod` | `go run .` |
+| `gradlew` | `./gradlew run` |
+| `manage.py` (Django) | `python manage.py runserver` |
+| file `.py` | `python3 file.py` |
+| file `.java` | `javac` lalu `java` otomatis (mendukung `package` dan `Scanner`) |
+| file `.js` | `node file.js` |
 
-File yang belum disimpan otomatis disimpan sebelum Run (bisa dimatikan di Pengaturan). Tombol **Stop** menghentikan program.
+Klik **▾** di samping Run untuk memilih script lain (`npm run build`, `npm test`, …) atau "Jalankan file aktif". Pilihanmu diingat per proyek.
 
-## Fitur
+### Python, Java, Node.js dari mana?
 
-| Area | Yang bisa kamu lakukan |
+1. **Sudah terpasang di komputer?** Langsung dipakai. LazyEditor menemukan instalasi dari python.org, Homebrew, pyenv, nvm, Volta, SDKMAN, JDK Adoptium/Oracle/Microsoft, dan lainnya.
+2. **Belum ada?** Buka **Runtime Manager** (ikon kotak di kiri) → **Pasang**. LazyEditor mengunduh build resmi: Python 3.12 ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)), Java 21 ([Eclipse Temurin](https://adoptium.net)), dan Node.js 22 LTS ([nodejs.org](https://nodejs.org)). Setiap file diverifikasi SHA-256 sebelum dipasang, dan instalasi di sistemmu tidak diubah.
+
+---
+
+## ✨ Fitur
+
+| | |
 |---|---|
-| Editor | Multi-tab, syntax highlighting berwarna (Python, Java, JavaScript/TypeScript termasuk JSX/TSX, HTML, CSS, JSON, Markdown), autocomplete kata, multi-cursor, cari & ganti, pergi ke baris, lipat kode, toggle komentar, pindah baris, zoom font. |
-| File | Explorer dengan ikon per jenis file, buat/ganti nama/hapus, navigasi keyboard, drag-and-drop folder atau file, simpan atomik (file tidak rusak walau listrik mati saat menyimpan). |
-| Cari | Cari teks di seluruh proyek (huruf besar/kecil, regex, menghormati `.gitignore`) dan Quick Open nama file. |
-| Terminal | Terminal asli sistem (zsh/bash/PowerShell; Android: shell sistem), banyak tab, input interaktif penuh. |
-| Tampilan | 7 tema dengan transisi halus: One Dark, Aurora, Midnight, Arctic, Mocha, Paper, Sepia. Ganti lewat Pengaturan atau Command Palette (pratinjau langsung). |
-| HP & layar kecil | Navigasi bawah, sidebar laci yang menutup sendiri saat file dibuka, toolbar simbol kode di atas keyboard (`Tab { } ( ) [ ] " ' ; : =` dan panah), target sentuh lebih besar. |
-| Lainnya | Command Palette untuk semua perintah, sesi dipulihkan saat dibuka lagi, peringatan perubahan belum disimpan saat menutup tab atau keluar. |
+| **Editor** | Multi-tab, syntax highlighting berwarna (Python, Java, JavaScript/TypeScript, JSX/TSX, HTML, CSS, JSON, Markdown), autocomplete, multi-cursor, cari & ganti, pergi ke baris, lipat kode, toggle komentar, pindah baris, zoom. |
+| **Auto Save** | Aktif sejak awal: file tersimpan otomatis setelah kamu berhenti mengetik, saat pindah tab, dan saat jendela tidak aktif. Bisa dimatikan lewat **File → Auto Save**. |
+| **Menu File lengkap** | File Teks Baru, File Baru, Jendela Baru, Buka File/Folder, Buka Terakhir, Duplikat Workspace, Simpan, Simpan Sebagai, Simpan Semua, Kembalikan File, Tutup Editor/Folder/Jendela. |
+| **Panel bawah** | **Problems** (error sintaks saat mengetik + error dari Run; klik untuk lompat ke baris), **Output** (riwayat Run, exit code, pemasangan runtime), **Terminal** (zsh/bash/PowerShell, banyak tab, input interaktif). |
+| **File** | Explorer dengan ikon per bahasa, buat/ganti nama/hapus, drag-and-drop, simpan atomik (file aman walau listrik mati saat menyimpan). |
+| **Cari** | Cari di seluruh proyek (regex, huruf besar/kecil, menghormati `.gitignore`) dan cari nama file (`Ctrl/Cmd+P`). |
+| **Tampilan** | 7 tema dengan transisi halus: One Dark, Aurora, Midnight, Arctic, Mocha, Paper, Sepia. |
+| **Pengaturan** | Font, ukuran, jarak baris, indentasi, word wrap, nomor baris, kurung otomatis, autocomplete, tampilkan spasi, Auto Save + jeda, rapikan spasi saat simpan, terminal, dan lainnya. Ada kotak pencarian. |
+| **HP** | Navigasi bawah, sidebar laci, toolbar simbol kode di atas keyboard (`Tab { } ( ) [ ] " ' ; :` …), dan editor memakai layar penuh saat mengetik. |
+| **Ringan** | Installer ± 5–9 MB, RAM proses utama ± 30 MB, animasi hanya memakai GPU (tanpa blur). |
 
-## Pintasan keyboard
+## ⌨️ Pintasan keyboard
 
 `Mod` = `Cmd` di macOS, `Ctrl` di Windows/Linux.
 
-| Pintasan | Aksi |
-|---|---|
-| `F5` atau `Mod+Enter` | Run file aktif |
-| `Mod+P` | Cari file |
-| `Mod+Shift+P` | Semua perintah (Command Palette) |
-| `Mod+O` | Buka folder |
-| `Mod+N` | File baru |
-| `Mod+S` | Simpan |
-| `Mod+W` | Tutup tab |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Tab berikutnya / sebelumnya |
-| `Mod+Shift+E` | Explorer |
-| `Mod+Shift+F` | Cari di seluruh proyek |
-| `Mod+F` / `Mod+Alt+F` | Cari / ganti di file |
-| `Ctrl+G` | Pergi ke baris |
-| `Mod+D` | Pilih kemunculan berikutnya (multi-cursor) |
-| `Mod+/` | Toggle komentar |
-| `Alt+↑` / `Alt+↓` | Pindahkan baris |
-| `Mod+=` / `Mod+-` / `Mod+0` | Perbesar / perkecil / reset font |
-| `Mod+B` | Tampilkan/sembunyikan sidebar |
-| `Mod+J` | Tampilkan/sembunyikan terminal |
-| `Mod+,` | Pengaturan |
+| Pintasan | Aksi | Pintasan | Aksi |
+|---|---|---|---|
+| `F5` / `Mod+Enter` | Run | `Shift+F5` | Stop |
+| `Mod+P` | Cari file | `Mod+Shift+P` | Semua perintah |
+| `Mod+N` | File teks baru | `Mod+Alt+N` | File baru di folder |
+| `Mod+O` | Buka folder | `Mod+Shift+O` | Buka file |
+| `Ctrl+R` | Buka terakhir | `Mod+Shift+N` | Jendela baru |
+| `Mod+S` | Simpan | `Mod+Shift+S` | Simpan sebagai |
+| `Mod+Alt+S` | Simpan semua | `Mod+W` | Tutup editor |
+| `Mod+Shift+W` | Tutup jendela | `Ctrl+Tab` | Tab berikutnya |
+| `Mod+Shift+E` | Explorer | `Mod+Shift+F` | Cari di proyek |
+| `Mod+Shift+M` | Problems | `Mod+Shift+U` | Output |
+| `Mod+J` | Terminal | `Mod+B` | Sidebar |
+| `Mod+F` / `Mod+Alt+F` | Cari / ganti | `Ctrl+G` | Pergi ke baris |
+| `Mod+D` | Multi-cursor | `Mod+/` | Toggle komentar |
+| `Alt+↑/↓` | Pindah baris | `Mod+= / - / 0` | Zoom |
+| `Mod+,` | Pengaturan | | |
 
-## Untuk developer
+## ❓ FAQ
 
-### Prasyarat
+**Kenapa Windows/macOS memberi peringatan saat pertama dibuka?**
+Installer belum ditandatangani sertifikat berbayar Microsoft/Apple. Langkah membukanya ada di [Cara pasang](#cara-pasang). Kode sumbernya terbuka di repo ini.
 
-| Tool | Versi |
-|---|---|
-| Node.js + npm | 20 LTS atau lebih baru |
-| Rust | stable terbaru ([rustup](https://rustup.rs)) |
-| macOS | Xcode Command Line Tools (`xcode-select --install`) |
-| Windows | Visual Studio C++ Build Tools (*Desktop development with C++*) |
-| Linux | `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf` |
-| Android (opsional) | Android SDK, NDK 27, JDK 17–24, target Rust `aarch64-linux-android` |
+**Kenapa belum ada versi iPhone/iPad (`.ipa`)?**
+Apple hanya mengizinkan app iOS terpasang lewat App Store/TestFlight dengan akun Apple Developer berbayar. File `.ipa` tanpa tanda tangan tidak bisa dipasang di iPhone biasa. Versi iOS ada di [Roadmap](Docs/ROADMAP.md).
 
-### Menjalankan
+**Apakah butuh internet?**
+Tidak, kecuali untuk mengunduh runtime portable lewat Runtime Manager.
+
+**Ada masalah?** Lihat [Troubleshooting](Docs/TROUBLESHOOTING.md) atau buka [Issue](https://github.com/Nazca13/Lazy-Editor/issues).
+
+---
+
+## 🛠️ Untuk developer
+
+<details>
+<summary><b>Prasyarat, menjalankan, build, rilis, test</b></summary>
+
+**Prasyarat:** Node.js 20+, Rust stable ([rustup](https://rustup.rs)). macOS: `xcode-select --install`. Windows: Visual Studio C++ Build Tools. Linux: `libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf`. Android: SDK, NDK 27, JDK 17–24.
 
 ```bash
+git clone https://github.com/Nazca13/Lazy-Editor.git && cd Lazy-Editor
 npm install
-npm run tauri dev          # desktop, hot reload frontend
-npm run tauri android dev  # Android (emulator atau HP via USB)
+npm run tauri dev            # desktop
+npm run tauri android dev    # Android (emulator / HP via USB)
+npm run tauri build          # installer untuk OS saat ini
 ```
 
-Membuka `http://127.0.0.1:1420` di browser biasa hanya menampilkan pesan bahwa LazyEditor harus berjalan sebagai aplikasi: akses file dan terminal butuh backend Tauri.
-
-### Build installer
-
-```bash
-npm run tauri build                                   # installer untuk OS yang sedang dipakai
-npm run tauri build -- --target universal-apple-darwin  # macOS Intel + Apple Silicon
-npm run tauri android build -- --apk                  # APK Android
-```
-
-Hasil build ada di `src-tauri/target/release/bundle/` (desktop) dan `src-tauri/gen/android/app/build/outputs/apk/` (Android). Panduan lengkap, termasuk signing APK: [`Docs/SETUP_GUIDE.md`](Docs/SETUP_GUIDE.md).
-
-### Rilis lewat GitHub
-
-Push tag versi dan GitHub Actions membangun semua installer ke draft Release:
-
-```bash
-git tag v0.1.0 && git push origin v0.1.0
-```
+**Rilis:** naikkan versi di `package.json` dan `src-tauri/tauri.conf.json`, lalu `git tag v0.1.1 && git push origin v0.1.1`. GitHub Actions membangun Windows, macOS (universal), Linux, dan Android, lalu mempublikasikan Release dengan nama file tetap, sehingga link download di atas otomatis menunjuk versi terbaru.
 
 | Workflow | Isi |
 |---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | `npm test`, build frontend, `cargo fmt`/`clippy`/`test` di macOS, Windows, Linux |
-| [`release.yml`](.github/workflows/release.yml) | Installer macOS (universal), Windows, Linux + APK Android ke draft Release |
+| [`release.yml`](.github/workflows/release.yml) | Installer semua platform + APK → GitHub Release |
 | [`security.yml`](.github/workflows/security.yml) | Pentest AI berbasis diff dengan [Strix](https://strix.ai) di setiap pull request |
 
-Secret yang perlu diisi di repo: `STRIX_LLM` dan `LLM_API_KEY` (security scan); `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (APK rilis bertanda tangan; tanpa ini APK rilis tidak bisa dipasang).
+Secret opsional: `ANDROID_KEY_BASE64`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` (APK rilis bertanda tangan; tanpa ini CI membuat APK debug yang tetap bisa dipasang), `STRIX_LLM` dan `LLM_API_KEY` (security scan).
 
-### Pengujian
+**Test:**
 
 ```bash
-npm test                                   # unit test JS (node:test)
-npm run build                              # build frontend
-cd src-tauri && cargo test                 # unit test Rust
+npm test                                  # unit test JS
+cd src-tauri && cargo test                # unit test Rust
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo fmt --check
-npm run test:e2e                           # E2E UI desktop + HP (Playwright, IPC di-mock)
+npm run test:e2e                          # E2E UI desktop + HP (Playwright, butuh `npm run dev`)
+LAZY_RT_ARCHIVES=<folder> cargo test official_archives -- --ignored   # uji runtime resmi asli
 ```
 
-E2E butuh `npm run dev` berjalan, Google Chrome, dan env `PLAYWRIGHT_MODULE` yang menunjuk ke modul Playwright. Strategi lengkap: [`Docs/TESTING_AND_QA.md`](Docs/TESTING_AND_QA.md).
-
-### Struktur proyek
+**Struktur:**
 
 ```
-lazy-editor/
-├── src/                 Frontend (Vanilla JS + CSS, tanpa framework)
-│   ├── js/              main, editor, tabs, file-tree, terminal, runner-ui, mobile, ...
-│   ├── styles/          tokens (7 tema), motion, base, layout, components
-│   └── assets/          ikon UI, ikon jenis file, logo
-├── src-tauri/           Backend Rust (Tauri 2)
-│   ├── src/             path_guard, fs_ops, search, pty, runtime_mgr, runner, settings
-│   ├── icons/           ikon aplikasi desktop
-│   └── gen/android/     proyek Android (Gradle)
-├── branding/            logo sumber + ikon 1024 px (desktop & Android)
-├── tests/               js/ (unit), e2e/ (Playwright)
-├── scripts/             pack-runtime.sh (kemas runtime portable + entri manifest)
-└── Docs/                spesifikasi: PRD, arsitektur, API, desain, keamanan, progres
+src/                    Frontend (Vanilla JS + CSS, tanpa framework)
+src-tauri/src/          Backend Rust: path_guard, fs_ops, search, pty, runtime_mgr, runner, project, settings
+src-tauri/gen/android/  Proyek Android (Gradle)
+branding/               Logo sumber + ikon 1024 px
+tests/                  Unit (JS) + E2E (Playwright)
+Docs/                   PRD, arsitektur, API, desain, keamanan, roadmap, progres
 ```
 
-Ganti logo: timpa `branding/logo_editor.png`, buat ulang `branding/app-icon-1024.png`, lalu jalankan `npx tauri icon branding/app-icon-1024.png -o src-tauri/icons`.
+Panduan lengkap: [`Docs/SETUP_GUIDE.md`](Docs/SETUP_GUIDE.md) · Kontribusi: [`Docs/CODING_GUIDELINES.md`](Docs/CODING_GUIDELINES.md) · Keamanan: [`Docs/SECURITY.md`](Docs/SECURITY.md)
+</details>
 
-### Keamanan
+## 📄 Lisensi
 
-- Semua path dari UI divalidasi `path_guard` (canonicalize, batas workspace, proteksi symlink).
-- Runtime portable diverifikasi SHA-256 dan diekstrak dengan proteksi Tar Slip, symlink, dan batas ukuran.
-- Jaringan hanya HTTPS (`rustls`), CSP ketat, capability Tauri seminimal mungkin.
-
-Detail: [`Docs/SECURITY.md`](Docs/SECURITY.md).
-
-### Kontribusi
-
-Baca [`Docs/CODING_GUIDELINES.md`](Docs/CODING_GUIDELINES.md) dan [`Docs/NEGATIVE_PROMPT.md`](Docs/NEGATIVE_PROMPT.md). Aturan utama: tanpa TypeScript/framework/Tailwind, animasi hanya `transform`/`opacity`, tanpa `innerHTML` untuk data dinamis, dan perubahan command IPC harus memperbarui `src-tauri/src/*`, `src/js/ipc.js`, dan `Docs/API.md` bersamaan.
-
----
-
-Dibuat oleh **Muhammad Diddar Al'Afzaal** ([`Nazca13`](https://github.com/Nazca13)).
-# Lazy-Editor
+[MIT](LICENSE) © 2026 Nazca13

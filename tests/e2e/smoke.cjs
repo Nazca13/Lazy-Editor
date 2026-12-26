@@ -91,7 +91,14 @@ const mock = () => {
       return { ok: true };
     },
     pty_kill: () => ({ killed: true }),
-    runner_build_command: ({ filePath }) => {
+    runner_detect_project: () => (window.__projectMode
+      ? { kind: 'node', defaultTask: 'script:dev', tasks: [{ id: 'script:dev', label: 'npm run dev' }, { id: 'script:build', label: 'npm run build' }] }
+      : { kind: null, defaultTask: null, tasks: [] }),
+    runner_build_command: ({ filePath, task }) => {
+      if (task && task !== 'file') {
+        const label = task === 'script:dev' ? 'npm run dev' : 'npm run build';
+        return { language: 'project', runtimeId: 'node', command: `cd '/ws' && '/usr/local/bin/npm' 'run' '${task.slice(7)}'\r`, displayLabel: `${label} • ws` };
+      }
       if (!installed) throw { code: 'RUNTIME_NOT_INSTALLED', message: 'Runtime python belum terpasang.', detail: 'python' };
       return { language: 'python', runtimeId: 'python', command: `PYTHONUNBUFFERED=1 '/rt/python3' '${filePath}'\r`, displayLabel: 'Python 3.12.8 • main.py' };
     },
@@ -227,6 +234,28 @@ const mock = () => {
   await shot('10-output');
   await page.click('[data-panel-view="terminal"]');
   step('Run error → Problems (badge, click jumps to line) + Output log (exit 1)');
+
+  // Smart Run: a Node project runs its dev script without typing anything
+  await page.evaluate(() => { window.__projectMode = true; document.dispatchEvent(new CustomEvent('lazy:tree:refreshed')); });
+  await page.waitForFunction(() => document.getElementById('run-btn').title.includes('npm run dev'));
+  await page.keyboard.press('F5');
+  await page.waitForFunction(() => window.__calls.some(([c, a]) => c === 'pty_write' && a.data.includes("'run' 'dev'")));
+  await page.waitForSelector('#run-btn.is-running');
+  await page.evaluate(() => window.__ptySend('\x1b]7770;0\x07'));
+  await page.waitForSelector('#run-btn:not(.is-running)');
+  step('Smart Run: Node project detected → F5 runs "npm run dev" (no typing)');
+  await page.click('#run-menu-btn');
+  await page.waitForSelector('.app-menu__item:has-text("npm run build")');
+  await shot('12-run-menu');
+  await page.click('.app-menu__item:has-text("Jalankan file aktif")');
+  await page.waitForFunction(() => window.__calls.filter(([c]) => c === 'runner_build_command').at(-1)[1].task === 'file');
+  await page.waitForSelector('#run-btn.is-running');
+  await page.evaluate(() => window.__ptySend('\x1b]7770;0\x07'));
+  await page.waitForSelector('#run-btn:not(.is-running)');
+  const remembered = await page.evaluate(() => JSON.parse(localStorage.getItem('lazy.runChoice'))['/ws']);
+  if (remembered !== 'file') throw new Error('run choice not remembered');
+  await page.evaluate(() => { localStorage.removeItem('lazy.runChoice'); window.__projectMode = false; document.dispatchEvent(new CustomEvent('lazy:tree:refreshed')); });
+  step('Run ▾ menu lists project scripts; choosing "file" runs the active file and is remembered');
 
   // Search panel
   await page.keyboard.press('Meta+Shift+f');

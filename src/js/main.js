@@ -643,6 +643,7 @@ function registerPaletteCommands() {
   registerCommands([
     { id: 'run', title: 'Run: Jalankan file aktif', keys: 'F5', run: () => runner.run() },
     { id: 'stop', title: 'Run: Stop', keys: 'Shift+F5', run: () => runner.stop() },
+    { id: 'run-choose', title: 'Run: Pilih Apa yang Dijalankan…', run: () => runner.openRunMenu() },
     { id: 'open-folder', title: 'File: Buka Folder…', keys: `${MOD}O`, run: () => openFolder() },
     { id: 'open-file', title: 'File: Buka File…', run: openSingleFile },
     { id: 'open-sample', title: 'File: Buka Proyek Contoh', run: () => openSample() },

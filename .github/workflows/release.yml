@@ -1,14 +1,23 @@
-# Push a tag like v0.1.0 to build installers for every platform and attach
-# them to a draft GitHub Release. Publish the draft when you are happy with it.
+# Push a tag like v0.1.0: every platform is built, attached to a GitHub Release
+# under versioned AND stable names (LazyEditor-windows-x64-setup.exe, ...), and the
+# release is published once all builds succeed. README download links point at
+# releases/latest/download/<stable name>, so they always serve the newest version.
 name: Release
 
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to (re)build, e.g. v0.1.0
+        required: true
 
 permissions:
   contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
   desktop:
@@ -25,6 +34,8 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - name: Linux system libraries for Tauri
         if: runner.os == 'Linux'
         run: |
@@ -45,17 +56,48 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: LazyEditor ${{ github.ref_name }}
-          releaseBody: Lihat CHANGELOG untuk daftar perubahan. Unduh file sesuai perangkatmu di bagian Assets.
+          tagName: ${{ env.TAG }}
+          releaseName: LazyEditor ${{ env.TAG }}
+          releaseBody: |
+            ## Download
+
+            | Perangkat | File |
+            |---|---|
+            | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` |
+            | macOS 12+ (Intel & Apple Silicon) | `LazyEditor-macos-universal.dmg` |
+            | Linux (Ubuntu/Debian) | `LazyEditor-linux-amd64.deb` atau `LazyEditor-linux-x86_64.AppImage` |
+            | Android 7+ | `LazyEditor-android.apk` |
+
+            Cara pasang dan perubahan lengkap: lihat README dan CHANGELOG.
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+      - name: Attach stable-name copies
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p stable
+          case "$RUNNER_OS" in
+            macOS)
+              cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg stable/LazyEditor-macos-universal.dmg ;;
+            Windows)
+              cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-setup.exe
+              cp src-tauri/target/release/bundle/msi/*.msi stable/LazyEditor-windows-x64.msi ;;
+            Linux)
+              cp src-tauri/target/release/bundle/deb/*.deb stable/LazyEditor-linux-amd64.deb
+              cp src-tauri/target/release/bundle/appimage/*.AppImage stable/LazyEditor-linux-x86_64.AppImage
+              cp src-tauri/target/release/bundle/rpm/*.rpm stable/LazyEditor-linux-x86_64.rpm ;;
+          esac
+          gh release upload "$TAG" stable/* --clobber --repo "$GITHUB_REPOSITORY"
 
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -69,42 +111,63 @@ jobs:
         run: sdkmanager "ndk;27.2.12479018"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
       - run: npm ci
-      - name: Release signing key (optional; set the ANDROID_* secrets to enable)
+      - name: Release signing key
+        id: signing
         env:
           ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        if: env.ANDROID_KEY_BASE64 != ''
         run: |
+          if [ -z "$ANDROID_KEY_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::ANDROID_KEY_* secrets missing: building an installable debug APK instead."
+            exit 0
+          fi
           echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           {
             echo "storeFile=$RUNNER_TEMP/upload.jks"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
             echo "password=$ANDROID_KEY_PASSWORD"
           } > src-tauri/gen/android/keystore.properties
+          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Build APK
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-        run: npx tauri android build --apk
-      - name: Attach APK to the draft release
-        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+            npx tauri android build --apk
+          else
+            npx tauri android build --apk --debug
+          fi
+      - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)
-          cp "$apk" "LazyEditor_${GITHUB_REF_NAME#v}_android.apk"
-          # The desktop job creates the draft; retry briefly in case it has not yet.
-          for i in 1 2 3 4 5 6; do
-            gh release upload "$GITHUB_REF_NAME" "LazyEditor_${GITHUB_REF_NAME#v}_android.apk" --clobber && exit 0
+          set -euo pipefail
+          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/*/*.apk | head -1)
+          cp "$apk" LazyEditor-android.apk
+          cp "$apk" "LazyEditor_${TAG#v}_android.apk"
+          # The desktop jobs create the draft; wait for it if this job is faster.
+          for i in $(seq 1 30); do
+            if gh release upload "$TAG" LazyEditor-android.apk "LazyEditor_${TAG#v}_android.apk" --clobber --repo "$GITHUB_REPOSITORY"; then exit 0; fi
             sleep 30
           done
           exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: LazyEditor-android.apk
+
+  publish:
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release (download links go live)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"

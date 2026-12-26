@@ -13,6 +13,82 @@ import { IS_ANDROID } from './mobile.js';
 import { parseRunOutput } from './run-problems.js';
 import * as problems from './problems.js';
 import * as output from './output.js';
+import { openAppMenu } from './menu.js';
+
+/** @type {{kind: string|null, tasks: {id: string, label: string}[], defaultTask: string|null}} */
+let project = { kind: null, tasks: [], defaultTask: null };
+const CHOICE_KEY = 'lazy.runChoice';
+
+/** Remembered Run choice for this workspace: null = automatic, 'file', or a task id. */
+function getChoice() {
+  const root = store.get('workspace')?.rootPath;
+  if (!root) return null;
+  try {
+    return JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}')[root] ?? null;
+  } catch {
+    return null; // storage unavailable: behave as automatic
+  }
+}
+
+function setChoice(choice) {
+  const root = store.get('workspace')?.rootPath;
+  if (!root) return;
+  try {
+    const all = JSON.parse(localStorage.getItem(CHOICE_KEY) ?? '{}');
+    if (choice) all[root] = choice;
+    else delete all[root];
+    localStorage.setItem(CHOICE_KEY, JSON.stringify(all));
+  } catch (err) {
+    console.error('[run] could not remember choice', err); // choice still applies this session
+  }
+  updateRunTitle();
+}
+
+/** The task the Run button will use (null = active file). */
+function effectiveTask() {
+  const choice = getChoice();
+  if (choice === 'file') return null;
+  if (choice && project.tasks.some((t) => t.id === choice)) return choice;
+  return project.defaultTask;
+}
+
+function updateRunTitle() {
+  if (!btn || store.get('running')) return;
+  const task = project.tasks.find((t) => t.id === effectiveTask());
+  btn.title = task ? `Run: ${task.label} (F5)` : 'Run file aktif (F5 / Ctrl/Cmd+Enter)';
+}
+
+export async function refreshProject() {
+  if (!store.get('workspace')) {
+    project = { kind: null, tasks: [], defaultTask: null };
+  } else {
+    try {
+      project = await ipc.runnerDetectProject();
+    } catch (err) {
+      console.error('[run] project detection failed', err); // Run falls back to the active file
+      project = { kind: null, tasks: [], defaultTask: null };
+    }
+  }
+  updateRunTitle();
+}
+
+/** ▾ next to Run: automatic, active file, or any detected task. */
+function showRunMenu() {
+  const choice = getChoice();
+  const auto = project.tasks.find((t) => t.id === project.defaultTask);
+  const items = [
+    { id: 'auto', label: `Otomatis (${auto ? auto.label : 'file aktif'})`, checked: !choice },
+    { id: 'file', label: 'Jalankan file aktif', checked: choice === 'file' },
+  ];
+  if (project.tasks.length) items.push('sep');
+  for (const t of project.tasks) items.push({ id: t.id, label: t.label, checked: choice === t.id });
+  openAppMenu(document.getElementById('run-menu-btn'), items, (id) => {
+    setChoice(id === 'auto' ? null : id);
+    if (!store.get('running')) run();
+  });
+}
+
+export const openRunMenu = showRunMenu;
 
 const CAPTURE_LIMIT = 256 * 1024;
 /** Output captured while a program runs, parsed into Problems when it ends. */
@@ -50,7 +126,8 @@ function setRunning(running, label = '') {
   btn.classList.toggle('is-running', running);
   btn.querySelector('.btn__icon').innerHTML = running ? ICONS.stop : ICONS.play;
   btn.querySelector('.btn__label').textContent = running ? 'Stop' : 'Run';
-  btn.title = running ? 'Stop (Shift+F5)' : 'Run (F5 / Ctrl/Cmd+Enter)';
+  btn.title = 'Stop (Shift+F5)';
+  if (!running) updateRunTitle();
   document.getElementById('status-runtime').textContent = running ? `▶ ${label}` : '';
 }
 
@@ -59,8 +136,10 @@ const SYSTEM_HINT = {
   python: 'python.org/downloads',
   java: 'adoptium.net (JDK 21)',
   node: 'nodejs.org (versi LTS)',
+  rust: 'rustup.rs',
+  go: 'go.dev/dl',
 };
-const NAMES = { python: 'Python', java: 'Java', node: 'Node.js' };
+const NAMES = { python: 'Python', java: 'Java', node: 'Node.js', rust: 'Rust', go: 'Go' };
 
 /** @returns {Promise<boolean>} true when the runtime is installed and the run may continue */
 async function offerInstall(runtimeId) {
@@ -113,26 +192,32 @@ export async function run() {
     return;
   }
   let path = tabs.getActivePath();
-  if (!path) {
-    showToast('Buka file .py, .java, atau .js terlebih dahulu.', { type: 'warn' });
+  const task = effectiveTask();
+  if (!path && !task) {
+    showToast('Buka file .py, .java, atau .js, atau folder proyek (misalnya berisi package.json), lalu tekan Run.', { type: 'warn' });
     return;
   }
   busy = true;
   try {
     const autoSave = store.get('settings').autoSaveOnRun;
-    if (path.startsWith('untitled:') || (autoSave && editor.isDirty(path))) {
+    if (task) {
+      // A project run uses every file: save them all first.
+      if (autoSave && tabs.getDirtyCount() && !(await tabs.saveAll())) return;
+    } else if (path.startsWith('untitled:') || (autoSave && editor.isDirty(path))) {
       if (!(await tabs.saveTab(path))) return;
       path = tabs.getActivePath();
     }
     const sessionId = await terminal.ensureSession();
     if (!sessionId) return;
+    const filePath = path && !path.startsWith('untitled:') ? path : null;
+    const taskArg = task ?? 'file';
     let cmd;
     try {
-      cmd = await ipc.runnerBuildCommand(path, sessionId);
+      cmd = await ipc.runnerBuildCommand(filePath, sessionId, taskArg);
     } catch (err) {
       if (err.code !== 'RUNTIME_NOT_INSTALLED') throw err;
       if (!(await offerInstall(err.detail))) return;
-      cmd = await ipc.runnerBuildCommand(path, sessionId);
+      cmd = await ipc.runnerBuildCommand(filePath, sessionId, taskArg);
     }
     if (store.get('settings').clearTerminalOnRun) terminal.clearTerminal();
     runLabel = cmd.displayLabel;
@@ -162,6 +247,10 @@ export function stop() {
 
 export function initRunner() {
   btn = document.getElementById('run-btn');
+  document.getElementById('run-menu-btn').addEventListener('click', showRunMenu);
+  store.subscribe('workspace', refreshProject);
+  // package.json / Cargo.toml may be created or renamed from the explorer.
+  document.addEventListener('lazy:tree:refreshed', refreshProject);
   btn.addEventListener('click', () => (store.get('running') ? stop() : run()));
   terminal.onRunFinished((exitCode) => {
     if (!store.get('running')) return;
