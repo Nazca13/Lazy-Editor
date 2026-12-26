@@ -139,7 +139,7 @@ Mengizinkan **satu file di luar workspace** yang dipilih pengguna lewat dialog O
 - **Response:** `{ "path": "<path kanonik>", "isDir": false }`
 
 ### 2.10 `sample_workspace`
-Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hello.java`, `hello.js` yang langsung bisa di-Run, lalu mengembalikan path-nya. File yang sudah diedit pengguna tidak ditimpa. Dipakai tombol **Coba contoh** dan sebagai workspace default di Android (pemilih folder Android mengembalikan URI `content://`).
+Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hello.java`, `hello.js` yang langsung bisa di-Run, lalu mengembalikan path-nya. File yang sudah diedit pengguna tidak ditimpa. Dipakai **hanya** oleh tombol **Coba contoh** / perintah *Buka Proyek Contoh*.
 - **Args:** `{}`
 - **Response:** `{ "path": "<path kanonik>" }` → frontend memanggil `set_workspace` dengan path ini.
 
