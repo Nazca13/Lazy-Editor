@@ -34,4 +34,5 @@ npm run tauri build        # release bundle (target ≤ 20 MB)
 - Runtime manifest URL can be overridden with env `LAZYEDITOR_MANIFEST_URL` (HTTPS only). Artifacts are not hosted yet → installs fail with NETWORK_ERROR until `Nazca13/lazy-editor-runtimes` exists.
 - Dev server is pinned to `127.0.0.1`: Node resolves `localhost` to `::1` and `tauri dev` then hangs silently.
 - macOS menu is custom (no "Close Window"; Quit emits `lazy://quit-requested`) so Cmd+W closes a tab and Cmd+Q respects unsaved changes.
+- New Window / Duplicate Workspace spawn a separate process with env `LAZYEDITOR_OPEN_FOLDER`; only normal launches register `tauri-plugin-single-instance` (a second launch focuses `main`).
 - Target WebView floor is Safari 15 (macOS 12): avoid `color-mix()`, `:has()`, and other Safari 16+ CSS.

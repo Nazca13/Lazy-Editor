@@ -17,6 +17,8 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 - Rilis GitHub dengan nama file tetap (`LazyEditor-windows-x64-setup.exe`, `LazyEditor-macos-universal.dmg`, `LazyEditor-linux-amd64.deb`, `LazyEditor-android.apk`, …) dan publikasi otomatis setelah semua build sukses.
 
 ### Fixed (rilis publik)
+- App bisa terbuka dobel: membuka LazyEditor lagi (Dock, Start menu, klik ganda) kini memfokuskan jendela yang sudah ada, bukan membuat kembaran yang memulihkan sesi yang sama (`tauri-plugin-single-instance`, desktop saja; Jendela Baru tetap proses terpisah).
+- Workflow Release: draft dibuat sekali lalu semua job mengunggah lewat ID rilis (job paralel tidak lagi membuat draft ganda); Android memakai SDK bawaan runner, bukan `setup-android`.
 - Overflow `budget + 1` saat ekstraksi zip tanpa batas (di build rilis membuat file terekstrak kosong).
 - Context menu berkedip di pojok kiri atas saat muncul (animasi `transform` menimpa posisi).
 - `showToast` belum di-import di `main.js` (ditemukan E2E).

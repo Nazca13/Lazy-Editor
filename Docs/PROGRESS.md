@@ -151,6 +151,13 @@
 - Verifikasi: `cargo fmt` ✅ • `clippy -D warnings` ✅ • `cargo test` ✅ 55 (1 ignored) • `npm test` ✅ 15 • `npm run build` ✅ • E2E ✅ 36 langkah (termasuk About + toast pembaruan membuka halaman rilis).
 - [~] Butuh cek di app asli: About native macOS, buka link di browser default, cek pembaruan setelah rilis v0.1.0 dipublikasikan.
 
+### 2026-12-26 (lanjutan) — Rilis v0.1.0 di GitHub + fix app dobel (agent: Claude Code)
+- [x] CI hijau di macOS/Windows/Ubuntu (`f59f850`, `19dfd19`); `checkout`/`setup-node` v5.
+- [x] Tag `v0.1.0` di-push (pemilik). Run Release 1: token tanpa izin tulis (diubah pemilik di Settings → Actions) + `setup-android` gagal + runner macOS penuh. Run 2: build desktop sukses, upload/publish gagal → workflow dirombak (job `create-release`, upload via ID rilis, hapus draft duplikat).
+- [x] App terbuka dobel → `tauri-plugin-single-instance` untuk peluncuran biasa (fokus jendela lama); proses Jendela Baru (`LAZYEDITOR_OPEN_FOLDER`) dilewati.
+- Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 55 • `cargo check` armv7/i686 Android ✅.
+- [~] Butuh cek: klik ikon app dua kali di Windows/Linux/macOS → satu jendela saja; Jendela Baru tetap membuka jendela kedua.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
@@ -167,3 +174,4 @@
 | 2026-12-26 | Workspace Android di folder aplikasi | Pemilih folder Android memberi URI `content://`, bukan path |
 | 2026-12-26 | Run di Android ditunda (pesan jelas, bukan error) | Butuh Pyodide/PRoot; lebih baik jujur daripada crash |
 | 2026-12-26 | Cek pembaruan lewat GitHub Releases API + link download (tanpa auto-updater) | Tanpa server/kunci tanda tangan updater; plugin opener jauh lebih kecil |
+| 2026-12-26 | Single-instance hanya untuk peluncuran biasa | Jendela Baru sengaja proses terpisah (scope/terminal per jendela) |

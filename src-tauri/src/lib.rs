@@ -161,7 +161,22 @@ fn menu_set_auto_save(app: tauri::AppHandle, checked: bool) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+    // Opening the app again (Dock, Start menu, double-click) focuses the running window
+    // instead of a twin that restores the same session. Registered first, as the plugin
+    // requires; New Window processes skip it so they can run side by side.
+    #[cfg(desktop)]
+    if !fs_ops::launched_as_new_window() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                if let Err(e) = window.unminimize().and_then(|_| window.show()).and_then(|_| window.set_focus()) {
+                    eprintln!("[single-instance] could not focus the window: {e}");
+                }
+            }
+        }));
+    }
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {

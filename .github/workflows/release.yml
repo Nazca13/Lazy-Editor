@@ -2,6 +2,9 @@
 # under versioned AND stable names (LazyEditor-windows-x64-setup.exe, ...), and the
 # release is published once all builds succeed. README download links point at
 # releases/latest/download/<stable name>, so they always serve the newest version.
+#
+# One job creates (or, on a re-run, reuses) the draft and every other job uploads by
+# release id: matrix jobs looking a draft up by tag race into duplicate drafts.
 name: Release
 
 on:
@@ -20,7 +23,45 @@ env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
 
 jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Create or reuse the draft release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          BODY: |
+            ## Download
+
+            | Perangkat | File |
+            |---|---|
+            | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` |
+            | macOS 12+ (Intel & Apple Silicon) | `LazyEditor-macos-universal.dmg` |
+            | Linux (Ubuntu/Debian) | `LazyEditor-linux-amd64.deb` atau `LazyEditor-linux-x86_64.AppImage` |
+            | Android 7+ | `LazyEditor-android.apk` |
+
+            Cara pasang dan perubahan lengkap: lihat README dan CHANGELOG.
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/releases?per_page=100" > releases.json
+          # Prefer an already published release for this tag, else its newest draft.
+          id=$(jq -r --arg t "$TAG" '[.[] | select(.tag_name == $t)] | (map(select(.draft | not)) + map(select(.draft)))[0].id // empty' releases.json)
+          # Duplicate drafts left by earlier runs.
+          for extra in $(jq -r --arg t "$TAG" --arg keep "$id" '.[] | select(.tag_name == $t and .draft and ((.id | tostring) != $keep)) | .id' releases.json); do
+            gh api -X DELETE "repos/$REPO/releases/$extra" > /dev/null
+            echo "removed duplicate draft $extra"
+          done
+          if [ -z "$id" ]; then
+            id=$(gh api "repos/$REPO/releases" -f tag_name="$TAG" -f name="LazyEditor $TAG" -F draft=true -f body="$BODY" --jq .id)
+          fi
+          echo "release id: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -56,26 +97,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ env.TAG }}
-          releaseName: LazyEditor ${{ env.TAG }}
-          releaseBody: |
-            ## Download
-
-            | Perangkat | File |
-            |---|---|
-            | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` |
-            | macOS 12+ (Intel & Apple Silicon) | `LazyEditor-macos-universal.dmg` |
-            | Linux (Ubuntu/Debian) | `LazyEditor-linux-amd64.deb` atau `LazyEditor-linux-x86_64.AppImage` |
-            | Android 7+ | `LazyEditor-android.apk` |
-
-            Cara pasang dan perubahan lengkap: lihat README dan CHANGELOG.
-          releaseDraft: true
-          prerelease: false
+          releaseId: ${{ needs.create-release.outputs.id }}
           args: ${{ matrix.args }}
       - name: Attach stable-name copies
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
         run: |
           set -euo pipefail
           mkdir -p stable
@@ -90,11 +118,25 @@ jobs:
               cp src-tauri/target/release/bundle/appimage/*.AppImage stable/LazyEditor-linux-x86_64.AppImage
               cp src-tauri/target/release/bundle/rpm/*.rpm stable/LazyEditor-linux-x86_64.rpm ;;
           esac
-          gh release upload "$TAG" stable/* --clobber --repo "$GITHUB_REPOSITORY"
+          ls -l stable
+          for f in stable/*; do
+            name=$(basename "$f")
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq ".[] | select(.name == \"$name\") | .id")
+            if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$name" > /dev/null
+            echo "uploaded $name"
+          done
 
   android:
+    needs: create-release
     runs-on: ubuntu-latest
     steps:
+      # Four Android targets overflow the runner's ~14 GB of free disk otherwise.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - uses: actions/checkout@v5
         with:
           ref: ${{ env.TAG }}
@@ -141,36 +183,42 @@ jobs:
       - name: Build APK
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          # The unsigned fallback is a debug build: drop its debug info (~3.6 GB per target).
+          CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
             npx tauri android build --apk
           else
             npx tauri android build --apk --debug
           fi
+          df -h /
       - name: Attach APK to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
         run: |
           set -euo pipefail
           apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/*/*.apk | head -1)
           cp "$apk" LazyEditor-android.apk
           cp "$apk" "LazyEditor_${TAG#v}_android.apk"
-          # The desktop jobs create the draft; wait for it if this job is faster.
-          for i in $(seq 1 30); do
-            if gh release upload "$TAG" LazyEditor-android.apk "LazyEditor_${TAG#v}_android.apk" --clobber --repo "$GITHUB_REPOSITORY"; then exit 0; fi
-            sleep 30
+          for f in LazyEditor-android.apk "LazyEditor_${TAG#v}_android.apk"; do
+            old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq ".[] | select(.name == \"$f\") | .id")
+            if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
+            curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=$f" > /dev/null
+            echo "uploaded $f"
           done
-          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: android-apk
           path: LazyEditor-android.apk
 
   publish:
-    needs: [desktop, android]
+    needs: [create-release, desktop, android]
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release (download links go live)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false -f make_latest=true > /dev/null

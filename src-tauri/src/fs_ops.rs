@@ -371,6 +371,13 @@ pub async fn open_new_window(folder: Option<String>) -> LazyResult<()> {
     Ok(())
 }
 
+/// Started by New Window / Duplicate Workspace (those stay separate processes on
+/// purpose, so the single-instance guard only applies to normal launches).
+#[cfg(desktop)]
+pub fn launched_as_new_window() -> bool {
+    std::env::var_os(OPEN_FOLDER_ENV).is_some()
+}
+
 /// How this window was started: `None` = normal launch (restore the session),
 /// `Some("")` = New Window (start empty), `Some(path)` = open that folder.
 #[tauri::command]
