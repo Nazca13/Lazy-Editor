@@ -147,13 +147,14 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
-      # The runner image ships the Android SDK; only the pinned NDK is added.
-      - name: Install NDK
+          # Same JDK as the verified local builds (Gradle 9.9 / AGP 9.5).
+          java-version: 24
+      # The runner image ships the Android SDK; pin exactly what the project compiles against.
+      - name: Install Android SDK packages
         run: |
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$sdk" --licenses > /dev/null || true
-          "$sdk" --install "ndk;27.2.12479018"
+          "$sdk" --install "platforms;android-37.0" "build-tools;36.0.0" "ndk;27.2.12479018"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
@@ -162,34 +163,33 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - name: Release signing key
-        id: signing
         env:
           ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEY_BASE64" ]; then
-            echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::ANDROID_KEY_* secrets missing: building an installable debug APK instead."
-            exit 0
+          if [ -n "$ANDROID_KEY_BASE64" ]; then
+            echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          else
+            # No secrets yet: a throwaway key still gives a small, installable release APK
+            # (a debug build is ~160 MB). Updates need the same key: set the secrets.
+            echo "::warning::ANDROID_KEY_* secrets missing: APK signed with a one-off key."
+            ANDROID_KEY_ALIAS=lazyeditor
+            ANDROID_KEY_PASSWORD=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/upload.jks" -alias "$ANDROID_KEY_ALIAS" -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$ANDROID_KEY_PASSWORD" -keypass "$ANDROID_KEY_PASSWORD" -dname "CN=LazyEditor" -noprompt
           fi
-          echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           {
             echo "storeFile=$RUNNER_TEMP/upload.jks"
             echo "keyAlias=$ANDROID_KEY_ALIAS"
             echo "password=$ANDROID_KEY_PASSWORD"
           } > src-tauri/gen/android/keystore.properties
-          echo "signed=true" >> "$GITHUB_OUTPUT"
       - name: Build APK
         env:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
-          # The unsigned fallback is a debug build: drop its debug info (~3.6 GB per target).
-          CARGO_PROFILE_DEV_DEBUG: '0'
         run: |
           set -o pipefail
-          mode=--debug
-          if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then mode=""; fi
-          if ! npx tauri android build --apk $mode 2>&1 | tee build.log; then
+          if ! npx tauri android build --apk 2>&1 | tee build.log; then
             # Job logs need a GitHub login; annotations are public, so surface the error there.
             grep -iE "error|what went wrong|failed|exception" build.log | sed 's/\x1b\[[0-9;]*m//g' | tail -n 25 \
               | awk 'BEGIN { ORS = "%0A" } { gsub("%", "%25"); print }' | sed 's/^/::error title=Build APK (errors)::/'
@@ -207,7 +207,7 @@ jobs:
           RELEASE_ID: ${{ needs.create-release.outputs.id }}
         run: |
           set -euo pipefail
-          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/*/*.apk | head -1)
+          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)
           cp "$apk" LazyEditor-android.apk
           cp "$apk" "LazyEditor_${TAG#v}_android.apk"
           for f in LazyEditor-android.apk "LazyEditor_${TAG#v}_android.apk"; do
