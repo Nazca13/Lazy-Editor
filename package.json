@@ -1,7 +1,7 @@
 {
   "name": "lazy-editor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ultra-light code editor for laptops and phones: open a folder, write code, press Run.",
   "license": "MIT",
   "author": "Nazca13",
