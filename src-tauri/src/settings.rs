@@ -163,7 +163,8 @@ fn merge(current: &Settings, patch: &serde_json::Value) -> LazyResult<Settings> 
     Ok(merged.sanitized())
 }
 
-/// Settings at startup (before `AppState` exists), e.g. for the native menu.
+/// Settings at startup (before `AppState` exists), for the native macOS menu.
+#[cfg(target_os = "macos")]
 pub fn load_settings(data_dir: &Path) -> Settings {
     load::<Settings>(&data_dir.join("settings.json")).sanitized()
 }
