@@ -1,0 +1,383 @@
+// Tab bar + document lifecycle (open, save, save-as, close with confirmation).
+import { save as saveDialog } from '@tauri-apps/plugin-dialog';
+import { ipc } from './ipc.js';
+import * as editor from './editor.js';
+import * as store from './store.js';
+import { choose, promptDialog } from './dialog.js';
+import { IS_ANDROID, isPhoneLayout } from './mobile.js';
+import { showError, showToast } from './toast.js';
+import { moveTabIndicator, pulseEnter } from './motion.js';
+import { ICONS } from '../assets/icons.js';
+import { fileIconSvg } from '../assets/file-icons.js';
+
+/** Phones: focusing pops the soft keyboard and hides the nav, so only a user tap focuses. */
+const focusEditor = () => {
+  if (!isPhoneLayout()) editor.focusEditor();
+};
+
+/** @type {{path: string, title: string}[]} in display order */
+const tabs = [];
+let untitledCounter = 0;
+let list;
+let indicator;
+let stage;
+
+const isUntitled = (path) => path.startsWith('untitled:');
+const baseName = (path) => (isUntitled(path) ? path.slice('untitled:'.length) : path.split(/[\\/]/).pop());
+
+export const getActivePath = () => store.get('activePath');
+export const getOpenPaths = () => tabs.map((t) => t.path).filter((p) => !isUntitled(p));
+export const hasDirty = () => tabs.some((t) => editor.isDirty(t.path));
+
+function render() {
+  // Rebuild in one fragment: tab counts are tiny and this keeps state in one place.
+  const frag = document.createDocumentFragment();
+  const active = getActivePath();
+  for (const tab of tabs) {
+    const el = document.createElement('div');
+    el.className = 'tab';
+    el.dataset.path = tab.path;
+    el.setAttribute('role', 'tab');
+    el.title = isUntitled(tab.path) ? tab.title : tab.path;
+    el.classList.toggle('is-active', tab.path === active);
+    el.classList.toggle('is-dirty', editor.isDirty(tab.path));
+    const icon = document.createElement('span');
+    icon.className = 'tab__icon';
+    icon.innerHTML = fileIconSvg(tab.title); // static SVG chosen by extension
+    const name = document.createElement('span');
+    name.className = 'tab__name';
+    name.textContent = tab.title;
+    const end = document.createElement('span');
+    end.className = 'tab__end';
+    const dirty = document.createElement('span');
+    dirty.className = 'tab__dirty';
+    dirty.setAttribute('aria-label', 'Belum disimpan');
+    const close = document.createElement('button');
+    close.className = 'tab__close';
+    close.dataset.close = '1';
+    close.title = 'Tutup (Ctrl/Cmd+W)';
+    close.setAttribute('aria-label', `Tutup ${tab.title}`);
+    close.innerHTML = ICONS.x;
+    end.append(dirty, close);
+    el.append(icon, name, end);
+    frag.append(el);
+  }
+  for (const old of list.querySelectorAll('.tab')) old.remove();
+  list.append(frag);
+  updateIndicator();
+  document.getElementById('welcome').classList.toggle('is-hidden', tabs.length > 0);
+  document.getElementById('workbench').classList.toggle('no-tabs', tabs.length === 0);
+}
+
+function updateIndicator() {
+  const activeEl = list.querySelector('.tab.is-active');
+  moveTabIndicator(indicator, activeEl);
+  activeEl?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function setActive(path) {
+  const prev = getActivePath();
+  if (prev === path) return;
+  // Auto save also fires on focus change, like VS Code's "afterDelay" + "onFocusChange".
+  if (prev && store.get('settings').autoSave && !isUntitled(prev) && editor.isDirty(prev)) saveTab(prev, { auto: true });
+  editor.activate(path);
+  store.set('activePath', path);
+  for (const el of list.querySelectorAll('.tab')) el.classList.toggle('is-active', el.dataset.path === path);
+  updateIndicator();
+  document.getElementById('welcome').classList.toggle('is-hidden', tabs.length > 0);
+  if (path) pulseEnter(stage);
+}
+
+/**
+ * Open (or focus) a file tab; optionally jump to a position.
+ * `quiet` skips error toasts (session restore of files deleted since last run).
+ */
+export async function openFile(path, position, { quiet = false } = {}) {
+  if (!editor.hasDocument(path)) {
+    let file;
+    try {
+      file = await ipc.readFile(path);
+    } catch (err) {
+      if (!quiet) showError(err);
+      return false;
+    }
+    if (file.warning === 'LARGE_FILE') {
+      showToast(`File besar (${(file.size / 1048576).toFixed(1)} MB): fitur editor mungkin lebih lambat.`, { type: 'warn' });
+    }
+    editor.openDocument(file.path, file.content, file.lineEnding);
+    path = file.path;
+    if (!tabs.some((t) => t.path === path)) tabs.push({ path, title: baseName(path) });
+    render();
+  }
+  setActive(path);
+  if (position) editor.gotoPosition(position.line, position.col, { focus: !isPhoneLayout() });
+  else focusEditor();
+  return true;
+}
+
+export function newUntitled() {
+  const path = `untitled:Untitled-${++untitledCounter}`;
+  editor.openDocument(path, '');
+  tabs.push({ path, title: baseName(path) });
+  render();
+  setActive(path);
+  focusEditor();
+}
+
+/** @returns {Promise<boolean>} true when the content is safely on disk */
+/**
+ * @param {string} path
+ * @param {{auto?: boolean}} [opts] auto saves skip untitled tabs and the
+ *   trim/final-newline clean-ups (they would move the caret while typing).
+ * @returns {Promise<boolean>} true when the content is safely on disk
+ */
+export async function saveTab(path, { auto = false } = {}) {
+  if (!path) return false;
+  clearTimeout(autoSaveTimers.get(path));
+  autoSaveTimers.delete(path);
+  if (isUntitled(path)) return auto ? false : saveAs(path);
+  if (!auto) {
+    const s = store.get('settings');
+    editor.prepareForSave(path, { trimTrailingWhitespace: s.trimTrailingWhitespace, insertFinalNewline: s.insertFinalNewline });
+  }
+  try {
+    await ipc.writeFile(path, editor.getContent(path));
+    editor.markSaved(path);
+    return true;
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+}
+
+// ---------- Auto save ----------
+
+/** @type {Map<string, number>} pending auto-save timers per path */
+const autoSaveTimers = new Map();
+
+function scheduleAutoSave(path) {
+  const s = store.get('settings');
+  if (!s.autoSave || isUntitled(path)) return;
+  clearTimeout(autoSaveTimers.get(path));
+  autoSaveTimers.set(
+    path,
+    setTimeout(() => {
+      autoSaveTimers.delete(path);
+      if (editor.isDirty(path)) saveTab(path, { auto: true });
+    }, s.autoSaveDelayMs ?? 1000),
+  );
+}
+
+/** Save every dirty file now (window blur, tab switch with auto save on). */
+function flushAutoSave() {
+  if (!store.get('settings').autoSave) return;
+  for (const tab of tabs) if (!isUntitled(tab.path) && editor.isDirty(tab.path)) saveTab(tab.path, { auto: true });
+}
+
+export const getDirtyCount = () => tabs.filter((t) => editor.isDirty(t.path)).length;
+
+/** File > Save All. @returns {Promise<boolean>} true if everything was saved */
+export async function saveAll() {
+  let ok = true;
+  for (const tab of [...tabs]) if (editor.isDirty(tab.path)) ok = (await saveTab(tab.path)) && ok;
+  return ok;
+}
+
+/** File > Save As… for any tab (untitled or not). */
+export const saveAsActive = () => getActivePath() && saveAs(getActivePath());
+
+/** File > Revert File: drop unsaved changes and reload from disk. */
+export async function revertActive() {
+  const path = getActivePath();
+  if (!path) return;
+  if (isUntitled(path)) {
+    showToast('File baru belum pernah disimpan, tidak ada yang bisa dikembalikan.', { type: 'warn' });
+    return;
+  }
+  if (editor.isDirty(path)) {
+    const choice = await choose({
+      title: 'Kembalikan file?',
+      message: `Perubahan yang belum disimpan pada "${baseName(path)}" akan hilang.`,
+      buttons: [
+        { label: 'Batal', value: 'cancel' },
+        { label: 'Kembalikan', value: 'revert', variant: 'btn--danger' },
+      ],
+    });
+    if (choice !== 'revert') return;
+  }
+  try {
+    const file = await ipc.readFile(path);
+    editor.reloadDocument(path, file.content, file.lineEnding);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+/** Android: the system save dialog returns content:// URIs, so ask for a name inside the project folder. */
+async function androidTarget(path) {
+  const name = await promptDialog({ title: 'Simpan file', label: 'Nama file (contoh: main.py)', value: baseName(path), confirmLabel: 'Simpan' });
+  if (!name) return null;
+  const dir = store.get('workspace')?.rootPath ?? (await ipc.sampleWorkspace()).path;
+  return `${dir}/${name.trim()}`;
+}
+
+async function saveAs(path) {
+  // Save As on a real file writes a copy and switches the tab to it (like VS Code).
+  const ws = store.get('workspace');
+  let target;
+  try {
+    target = IS_ANDROID
+      ? await androidTarget(path)
+      : await saveDialog({ defaultPath: !isUntitled(path) ? path : ws ? `${ws.rootPath}/${baseName(path)}` : baseName(path) });
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+  if (!target) return false;
+  try {
+    // The OS dialog pick is the user's consent to write there, even outside the workspace.
+    target = (await ipc.registerSingleFile(target)).path;
+    // Overwriting another open file: its tab would otherwise share a key with this one.
+    if (target !== path && tabs.some((t) => t.path === target)) await closeTab(target, { force: true });
+    const res = await ipc.writeFile(target, editor.getContent(path));
+    editor.renameDocument(path, res.path);
+    const tab = tabs.find((t) => t.path === path);
+    if (tab) Object.assign(tab, { path: res.path, title: baseName(res.path) });
+    if (getActivePath() === path) store.set('activePath', res.path);
+    editor.markSaved(res.path);
+    render();
+    document.dispatchEvent(new CustomEvent('lazy:fs:changed', { detail: { path: res.path } }));
+    return true;
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+}
+
+export const saveActive = () => saveTab(getActivePath());
+
+/** @param {string} path @param {{force?: boolean}} [opts] */
+export async function closeTab(path, { force = false } = {}) {
+  const index = tabs.findIndex((t) => t.path === path);
+  if (index < 0) return true;
+  if (!force && editor.isDirty(path)) {
+    const choice = await choose({
+      title: 'Perubahan belum disimpan',
+      message: `Simpan perubahan pada "${tabs[index].title}" sebelum menutup?`,
+      buttons: [
+        { label: 'Batal', value: 'cancel' },
+        { label: "Jangan Simpan", value: 'discard', variant: 'btn--danger' },
+        { label: 'Simpan', value: 'save', primary: true },
+      ],
+    });
+    if (choice === null || choice === 'cancel') return false;
+    if (choice === 'save' && !(await saveTab(path))) return false;
+  }
+  const current = tabs.findIndex((t) => t.path === path);
+  if (current < 0) return true;
+  path = tabs[current].path;
+  tabs.splice(current, 1);
+  if (getActivePath() === path) {
+    const neighbour = tabs[Math.min(current, tabs.length - 1)];
+    setActive(neighbour ? neighbour.path : null);
+  }
+  editor.closeDocument(path);
+  render();
+  return true;
+}
+
+export const closeActive = () => getActivePath() && closeTab(getActivePath());
+
+/** Cycle tabs: +1 next, -1 previous. */
+export function cycle(dir) {
+  if (tabs.length < 2) return;
+  const i = tabs.findIndex((t) => t.path === getActivePath());
+  setActive(tabs[(i + dir + tabs.length) % tabs.length].path);
+  focusEditor();
+}
+
+/** Ask once for all dirty tabs (app exit). @returns {Promise<boolean>} true = ok to quit */
+export async function confirmDiscardAll() {
+  const dirty = tabs.filter((t) => editor.isDirty(t.path));
+  if (!dirty.length) return true;
+  const choice = await choose({
+    title: 'Keluar dari LazyEditor?',
+    message: `${dirty.length} file memiliki perubahan yang belum disimpan.`,
+    buttons: [
+      { label: 'Batal', value: 'cancel' },
+      { label: 'Jangan Simpan', value: 'discard', variant: 'btn--danger' },
+      { label: 'Simpan Semua', value: 'save', primary: true },
+    ],
+  });
+  if (choice === 'discard') return true;
+  if (choice !== 'save') return false;
+  for (const tab of dirty) if (!(await saveTab(tab.path))) return false;
+  return true;
+}
+
+/** Close every tab after one confirmation (switching workspace). @returns {Promise<boolean>} */
+export async function closeAll() {
+  if (!(await confirmDiscardAll())) return false;
+  for (const tab of [...tabs]) await closeTab(tab.path, { force: true });
+  return true;
+}
+
+/** Close every tab except the active one (each dirty tab still asks). */
+export async function closeOthers() {
+  const keep = getActivePath();
+  for (const tab of tabs.filter((t) => t.path !== keep)) if (!(await closeTab(tab.path))) return false;
+  return true;
+}
+
+/** Keep tabs in sync after a rename in the file tree (file or whole folder). */
+export function handleRename(oldPath, newPath) {
+  for (const tab of tabs) {
+    if (tab.path === oldPath || tab.path.startsWith(oldPath + '/') || tab.path.startsWith(oldPath + '\\')) {
+      const next = newPath + tab.path.slice(oldPath.length);
+      editor.renameDocument(tab.path, next);
+      if (getActivePath() === tab.path) store.set('activePath', next);
+      Object.assign(tab, { path: next, title: baseName(next) });
+    }
+  }
+  render();
+}
+
+/** Close tabs whose file was deleted (no save prompt: the file is gone). */
+export function handleDelete(path) {
+  const gone = tabs.filter((t) => t.path === path || t.path.startsWith(path + '/') || t.path.startsWith(path + '\\'));
+  for (const tab of gone) closeTab(tab.path, { force: true });
+}
+
+export function initTabs() {
+  list = document.getElementById('tab-list');
+  indicator = document.getElementById('tab-indicator');
+  stage = document.getElementById('editor-host');
+  editor.initEditor(stage, {
+    onDirty: (path, dirty) => {
+      list.querySelector(`.tab[data-path="${CSS.escape(path)}"]`)?.classList.toggle('is-dirty', dirty);
+      document.dispatchEvent(new CustomEvent('lazy:tab:dirty', { detail: { path, dirty } }));
+    },
+    onChange: (path) => {
+      if (editor.isDirty(path)) scheduleAutoSave(path);
+      document.dispatchEvent(new CustomEvent('lazy:doc:changed', { detail: { path } }));
+    },
+    onCursor: (info) => document.dispatchEvent(new CustomEvent('lazy:editor:cursor', { detail: info })),
+  });
+  // One delegated listener for every tab (no per-tab handlers).
+  list.addEventListener('click', (e) => {
+    const tabEl = e.target.closest('.tab');
+    if (!tabEl) return;
+    if (e.target.closest('[data-close]')) closeTab(tabEl.dataset.path);
+    else {
+      setActive(tabEl.dataset.path);
+      focusEditor();
+    }
+  });
+  list.addEventListener('auxclick', (e) => {
+    const tabEl = e.target.closest('.tab');
+    if (tabEl && e.button === 1) closeTab(tabEl.dataset.path);
+  });
+  window.addEventListener('resize', () => requestAnimationFrame(updateIndicator), { passive: true });
+  window.addEventListener('blur', flushAutoSave);
+  render();
+}

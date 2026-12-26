@@ -1,0 +1,40 @@
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Downloaded runtimes & temp archives (never commit)
+*.tar.zst
+*.tar.zst.part
+runtimes/
+lazyeditor.log
+*.log
+
+# Env & editor caches
+.env
+.env.*
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Design references (not shipped)
+inspiration-theme/
+
+# Android signing (never commit)
+*.jks
+*.keystore
+keystore.properties
+
+# Local release artifacts (copied from build outputs)
+release-artifacts/

@@ -1,0 +1,7 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Theme.lazy_editor" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Shown behind the system bars and while the WebView loads. -->
+        <item name="android:windowBackground">@color/lazy_background</item>
+    </style>
+</resources>

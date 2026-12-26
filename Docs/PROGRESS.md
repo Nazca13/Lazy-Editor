@@ -1,0 +1,160 @@
+# Progress Tracker — LazyEditor
+
+**Target Aktif:** Fase 1 — MVP Desktop (`v0.1.0-alpha`)  
+**Status Saat Ini:** Kode Sprint 1–5 terimplementasi & lolos verifikasi otomatis → menunggu QA manual GUI + hosting artefak runtime
+
+> Tandai `[x]` hanya jika fitur telah selesai **dan** lolos verifikasi minimal di `TESTING_AND_QA.md`.
+> Legenda: `[x]` selesai & terverifikasi (test/build) • `[~]` kode selesai, menunggu QA manual GUI / perangkat • `[ ]` belum.
+
+---
+
+## Fase 0 — Persiapan & Perencanaan
+- [x] Finalisasi konsep ultra-ringan *on-demand runtime* (target 5–20 MB)
+- [x] Penetapan arsitektur Tauri 2.0 + Rust + Vanilla JS + CodeMirror 6 + xterm.js
+- [x] Penetapan keputusan scope MVP (macOS Monterey+ & Windows 10/11 dulu; iOS & Claude Code di-skip sementara)
+- [x] Verifikasi ketersediaan `cargo` / Rust di mesin dev
+- [x] Penyusunan Starter Pack dokumentasi lengkap (PRD, Architecture, API, Design, Motion, Runtime, Security, Prompts)
+
+---
+
+## Fase 1 — MVP Desktop (`v0.1.0`)
+
+### Sprint 1 — Fondasi Proyek & Kerangka Ultra-Smooth
+- [x] Inisialisasi proyek `lazy-editor` (Tauri 2.0 + Vanilla JS + Vite dev bundler) — scaffold TS dikonversi ke Vanilla JS
+- [x] Install frontend packages (`@tauri-apps/api`, `@tauri-apps/plugin-dialog`, `codemirror`, `@codemirror/lang-python`, `@codemirror/lang-java`, `@codemirror/theme-one-dark`, `@xterm/xterm`, `@xterm/addon-fit`)
+- [x] Salin & sesuaikan `starter-config/` (`Cargo.toml`, `package.json`, `tauri.conf.json`, `capabilities/default.json`, `motion.css`, `.gitignore`)
+- [x] Setup `src-tauri/src/error.rs`, `state.rs`, `path_guard.rs`, dan `lib.rs` mobile-ready
+- [~] Bangun CSS Grid App Shell (`tokens.css`, `base.css`, `layout.css`, `components.css`, `motion.css`) dengan tema *Obsidian Monochrome*
+- [~] Verifikasi `npm run tauri dev` terbuka mulus di bawah 1.5 detik tanpa warning kritis
+
+### Sprint 2 — Editor, File Explorer & Atomic I/O
+- [x] Implementasi `fs_ops.rs` (`set_workspace`, `list_dir`, `list_all_files`, `read_file`, `write_file` atomik, `create_entry`, `rename_entry`, `delete_entry`)
+- [x] Implementasi `src/js/ipc.js` dan `src/js/store.js`
+- [~] Implementasi `src/js/file-tree.js` dengan lazy folder expansion + event delegation + `DocumentFragment`
+- [~] Implementasi `src/js/editor.js` (CodeMirror 6 + lazy-load language Python/Java + `EditorState` cache per tab)
+- [~] Implementasi `src/js/tabs.js` dengan *sliding active indicator* (`translateX` + `scaleX`) dan dirty indicator `•`
+- [~] Shortcut dasar: `Cmd/Ctrl+S`, `Cmd/Ctrl+W`, `Cmd/Ctrl+Tab`, `Cmd/Ctrl+B` (toggle sidebar), `Cmd/Ctrl+J` (toggle terminal)
+- [~] Dialog konfirmasi *unsaved changes* sebelum menutup tab / keluar aplikasi
+
+### Sprint 3 — Integrated Terminal (PTY) & Fast Search
+- [x] Implementasi `pty.rs` (`portable-pty` + dedicated reader thread + **16ms / 16KB batching** + Tauri `Channel`)
+- [~] Implementasi `src/js/terminal.js` (`xterm.js` + `FitAddon` lazy-initialized + RAF write queue + multi-tab terminal)
+- [~] Smooth splitter resize (drag guide `transform` + throttled `fitAddon.fit()` saat `pointerup`)
+- [x] Implementasi `search.rs` berbasis `ignore` crate
+- [~] Implementasi `src/js/search-panel.js` & Quick Open (`Cmd/Ctrl+P`) dengan modal GPU scale-in
+
+### Sprint 4 — On-Demand Runtime Manager & One-Click Run
+- [x] Implementasi `runtime_mgr.rs`:
+  - [x] Load katalog runtime & cache manifest lokal
+  - [~] Download streaming `reqwest` (`rustls-tls`) ke `.tar.zst.part` (butuh artefak ter-hosting untuk uji nyata)
+  - [~] Progress emitter throttled 80ms (`runtime://progress`)
+  - [~] Cancel download & auto-cleanup file temp
+  - [x] Verifikasi integritas **SHA-256** (`sha2`; hex encode manual tanpa crate `hex`)
+  - [x] Safe `.tar.zst` extraction di `spawn_blocking` (Tar Slip protection + `chmod +x` di Unix)
+  - [~] Uninstall runtime & hitung ruang disk yang dibebaskan
+- [ ] Siapkan paket host rilis pertama di GitHub Releases (`Nazca13/lazy-editor-runtimes`):
+  - [ ] Python Portable `.tar.zst` (macOS Intel/ARM64 & Windows x64) + SHA-256
+  - [ ] Java OpenJDK 21 `jlink` slim `.tar.zst` (termasuk `jdk.compiler`!) + SHA-256
+  - [ ] Publish `runtime-manifest.json`
+- [~] Implementasi `src/js/runtime-ui.js` dengan progress bar `scaleX` 60fps
+- [~] Implementasi `runner.rs` & `runner-ui.js`:
+  - [x] Deteksi `.py` & `.java` + auto-save on run
+  - [x] Shell quoting aman (POSIX single-quote & PowerShell call operator)
+  - [x] Dukungan `package` & kompilasi Java ke `<app_data_dir>/tmp/java-build/`
+  - [~] Tombol Stop (`\x03`) & prompt auto-install jika runtime belum terpasang
+
+### Sprint 5 — Polish "Super Duper Smooth" & Rilis `v0.1.0`
+- [~] Implementasi `settings.rs` & `settings-ui.js` (tema Obsidian/Paper, ukuran font, tab size, word wrap, reduced motion)
+- [~] Implementasi `session_get`/`session_save` untuk restore cepat
+- [~] Implementasi `command-palette.js` (`Cmd/Ctrl+Shift+P`) dan `toast.js`
+- [ ] Audit animasi 60fps (DevTools Performance): 0 blur, 0 layout animation, tidak ada jank saat streaming stdout atau ekstraksi runtime
+- [ ] Audit ukuran release binary (`npm run tauri build`) — pastikan **≤ 20 MB**
+- [ ] Uji menyeluruh di macOS Monterey 12+ dan Windows 10/11 (cek `TESTING_AND_QA.md`)
+
+---
+
+## Fase 2 — Android (`v0.2.0` / `v0.3.0`)
+- [ ] `npx tauri android init` & konfigurasi NDK/Gradle
+- [ ] Adaptasi UI sentuh (toolbar simbol coding di atas soft keyboard: `{} () [] ; : = -> Tab`)
+- [ ] Integrasi runtime ringan Pyodide WASM untuk eksekusi offline cepat
+- [ ] R&D integrasi userland/PRoot (mirip pendekatan Termux) untuk Python/Java native + shell Android
+- [ ] Uji performa pada HP Android RAM 3–4 GB
+
+---
+
+## Fase 3 — Ekspansi Bahasa & Evaluasi Lanjutan
+- [ ] Tambah runtime **JavaScript / Node.js** (`.tar.zst`)
+- [ ] Tambah runtime **C / C++** (`tcc` / `zig cc` slim `.tar.zst`)
+- [ ] Tambah runtime **Go** (single archive `.tar.zst`)
+- [ ] Opsional integrasi **Tree-sitter** untuk outline/symbol ringan
+- [ ] Evaluasi ulang dukungan **iOS** (WASM + SSH client)
+- [ ] Evaluasi ulang integrasi **Claude Code** / AI CLI assistant (perhatikan syarat minimal OS)
+
+---
+
+## Laporan Sesi
+
+### 2026-12-26 — Implementasi awal Sprint 1–5 (agent: Claude Code)
+**Urutan kerja (paling krusial → paling aman terakhir):** fondasi & config → keamanan path (`path_guard`) → I/O atomik (`fs_ops`) → PTY → search → runtime manager (download/SHA/ekstraksi) → runner → settings/session → frontend shell → editor/tabs/tree → terminal → runtime UI/runner UI → palette/settings → audit.
+
+**Verifikasi otomatis (semua hijau):**
+- `cargo check` ✅ • `cargo clippy --all-targets -- -D warnings` ✅ • `cargo fmt --check` ✅ (`rustfmt.toml`: `max_width = 120`)
+- `cargo test` ✅ 37 test: path traversal/symlink/root guard, nama terlarang, atomic write + izin file, deteksi biner/CRLF/15 MB, sorting, Quick Open skip/limit, search case/regex/.gitignore/kolom UTF-16, UTF-8 split PTY, SHA-256 cocok/gagal, 7 varian Tar Slip, swap install + marker + hapus versi lama, parsing manifest contoh, quoting POSIX/PowerShell (spasi, `'`, `$()`, kutip lengkung), deteksi `package`/main class/source root, settings fallback/merge.
+- `npm run build` ✅ (xterm, grammar Python/Java/JSON/Markdown jadi chunk lazy) • `npm test` ✅ 4 test fuzzy matcher.
+
+**Keputusan & asumsi (1 baris masing-masing):**
+- `reqwest` 0.12 + `rustls-tls` (scaffold 0.13 default = aws-lc/native, melanggar ADR-005).
+- Crate `hex` tidak ditambah (hex encode 1 baris); `regex` ditambah (sudah jadi dependensi transitif `ignore`, dipakai untuk search regex & deteksi `package`).
+- Dependensi npm baru: `@codemirror/lang-json`, `@codemirror/lang-markdown` (PRD F1, lazy-loaded); paket `@codemirror/state|view|language|commands` + `@lezer/highlight` hanya dideklarasikan eksplisit (sudah ada di tree).
+- Konfirmasi (hapus, unsaved, install) memakai modal in-app → capability `dialog:allow-ask/confirm` tidak diperlukan.
+- Menu macOS kustom: tanpa "Close Window" (Cmd+W = tutup tab), Quit lewat cek unsaved.
+- Penanda selesai OSC 7770 dipakai untuk mengembalikan tombol Stop → Run (di Windows/ConPTY mungkin tidak terkirim → tombol kembali saat Stop diklik).
+- Dev server dipaksa `127.0.0.1` (Node me-resolve `localhost` ke `::1`, `tauri dev` menunggu selamanya).
+
+**Audit keamanan (review independen read-only + perbaikan):**
+- HIGH diperbaiki: nama folder berisi karakter kontrol (`^U`) bisa membobol quoting Run karena command diketik ke line editor shell → `runner.rs` kini menolak karakter kontrol (+ test regresi).
+- MEDIUM diperbaiki: rantai symlink di arsip runtime (`a -> .`, lalu `a/a/x -> ../..`) lolos cek leksikal dan `make_executable` mengikuti symlink keluar → kebijakan symlink baru + verifikasi akhir + tidak mengikuti symlink (+ test).
+- LOW diperbaiki: `javac -proc:none`; rename beda-kapital tidak lagi bisa menimpa file lain di FS case-sensitive (cek dev+inode); manifest di-stream dengan batas; batas dekompresi (anti zstd bomb); validasi `id` di katalog.
+- Dicatat (belum): tanda tangan manifest runtime (lihat `SECURITY.md` §4.7); output program bisa mencetak OSC 7770 palsu untuk mengembalikan tombol Run (tanpa kapabilitas tambahan).
+- Skrip bantu `scripts/pack-runtime.sh` untuk mengemas artefak `.tar.zst` + mencetak entri manifest (SHA-256, ukuran) — sudah diuji dengan folder dummy.
+
+**Belum / butuh tindakan pemilik proyek:**
+- [ ] Bangun & hosting artefak runtime + `runtime-manifest.json` di `Nazca13/lazy-editor-runtimes` (tanpa ini tombol Pasang menampilkan `NETWORK_ERROR` manifest 404).
+- [ ] QA manual GUI sesuai `TESTING_AND_QA.md` §2 (item bertanda `[~]`), audit 60fps DevTools, ukuran release build ≤ 20 MB, uji Windows 10/11.
+- [ ] Drag-and-drop file ke jendela (SHOULD HAVE) belum dibuat.
+
+### 2026-12-26 — Redesign UI, 7 tema, drag-and-drop (agent: Claude Code)
+- [x] Layout editor standar + spacing 4px, ikon file per bahasa, 7 tema berwarna + fade, galeri tema & picker pratinjau.
+- [x] Drag-and-drop folder/file (`register_single_file` → `isDir`), highlight JS/TS/HTML/CSS, autocomplete kata, Go to Line, zoom, perintah tab/explorer baru.
+- [x] Guard saat dibuka di browser biasa (tanpa Tauri).
+- Verifikasi: `npm run build` ✅ • `npm test` ✅ 8 test • E2E Playwright ✅ 19 langkah (termasuk ikon .py, pratinjau+simpan tema, drop file, galeri tema) • `cargo test`/`clippy`/`fmt`: lihat baris berikut.
+- [~] Butuh cek manual di app asli: posisi traffic lights (`trafficLightPosition` 14,19) dengan title bar 38px, drag jendela lewat title bar, drop dari Finder/Explorer, Windows (title bar native tetap dipakai).
+
+### 2026-12-26 (lanjutan) — Android, runtime sistem, rilis GitHub (agent: Claude Code)
+- [x] Run pakai runtime sistem (Python/Java/Node) bila portable belum ada; Run `.js` via Node.
+- [x] Proyek contoh `Projects/Contoh` (tombol Coba contoh; default di Android).
+- [x] Android: `tauri android init`, ikon adaptif, manifest (`adjustResize`, tanpa TV), UI sentuh + toolbar simbol, shell Android.
+- [x] Logo baru, file tak terpakai dihapus, README/SETUP_GUIDE/ROADMAP/TROUBLESHOOTING ditulis ulang.
+- [x] Workflow CI, Release (desktop + APK), Security (Strix).
+- Verifikasi akhir: `cargo fmt` ✅ • `clippy -D warnings` ✅ • `cargo test` ✅ 45 • `npm test` ✅ 8 • `npm run build` ✅ • E2E ✅ 26 langkah (2× berturut-turut, termasuk HP tanpa `hasTouch` dan spawn PTY lambat) • `npm run tauri build` ✅ • APK ARM64 + x86_64 ✅ • uji emulator Android 14 ✅.
+- Artefak lokal: `release-artifacts/` (DMG macOS x64, APK debug ARM64 & x86_64, `SHA256SUMS.txt`); folder ini di-ignore git.
+- [x] Installer macOS rilis: `LazyEditor_0.1.0_x64.dmg` **4,5 MB**, `.app` **7,4 MB** (target ≤ 20 MB). App rilis dijalankan: hidup stabil, proses utama ~31 MB RAM.
+- [x] APK Android (debug) ARM64 & x86_64 dibangun lokal. Diuji di emulator Android 14 (Pixel 6, x86_64): instalasi bersih, peluncuran tanpa crash, Coba contoh, highlight, terminal `/system/bin/sh` (perintah jalan), dialog Run Android, simpan file, ganti tema, sesi dipulihkan. Bug yang ketemu di perangkat (race PTY, deteksi sentuh, edge-to-edge, label terminal, Save As) sudah diperbaiki + test regresi.
+- Catatan: ANR saat peluncuran pertama hanya muncul ketika CPU penuh oleh build paralel (renderer WebView baru start 46 dtk); diulang dengan CPU lega → normal.
+- [ ] Butuh pemilik proyek: repo GitHub + push tag, secret `ANDROID_KEY_*` & `STRIX_LLM`/`LLM_API_KEY`, lisensi, hosting runtime portable, uji di HP fisik.
+
+## Log Keputusan Cepat (Decision Log)
+| Tanggal | Keputusan | Alasan |
+|---|---|---|
+| 2026-12-23 | Gunakan Tauri 2.0 + Rust Core + Vanilla JS + CodeMirror 6 | Ukuran mini, ramah perangkat kentang, mudah ke Android |
+| 2026-12-23 | Skip iOS & Claude Code untuk MVP | Fokus fondasi inti tanpa terhambat sandbox iOS / syarat macOS 13 |
+| 2026-12-23 | Nama proyek resmi: **LazyEditor** | Menggambarkan "tinggal klik langsung run" |
+| 2026-12-23 | Zero-blur, GPU-only 60fps transition standard | Jaminan transisi tetap super mulus di GPU lawas |
+| 2026-12-26 | `reqwest` 0.12 `rustls-tls`, edition 2021, tanpa crate `hex` | Patuh ADR-005, biner ramping |
+| 2026-12-26 | Menu macOS kustom (tanpa Close Window, Quit via frontend) | Cegah kehilangan perubahan belum disimpan |
+| 2026-12-26 | OSC 7770 sebagai sinyal "Run selesai" | Tombol Stop/Run akurat tanpa shell integration berat |
+| 2026-12-26 | UI gaya editor standar + 7 tema berwarna (menggantikan Obsidian Monochrome) | Permintaan pemilik: tampilan seperti code editor biasa, syntax berwarna |
+| 2026-12-26 | Tema Aurora tanpa blur (gradien statis + panel transparan) | `backdrop-filter` dilarang: berat di GPU lawas |
+| 2026-12-26 | Runtime sistem sebagai fallback Run | Artefak portable belum di-hosting; pemula sering sudah punya Python/Java/Node |
+| 2026-12-26 | Workspace Android di folder aplikasi | Pemilih folder Android memberi URI `content://`, bukan path |
+| 2026-12-26 | Run di Android ditunda (pesan jelas, bukan error) | Butuh Pyodide/PRoot; lebih baik jujur daripada crash |

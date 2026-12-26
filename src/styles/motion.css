@@ -1,0 +1,288 @@
+/* ============================================================================
+   LazyEditor — GPU-Only 60fps Motion System
+   Aturan ketat: HANYA animasikan transform & opacity. ZERO backdrop-filter blur.
+   ============================================================================ */
+
+:root {
+  /* Durasi snappy untuk perangkat low-spec & feel responsif */
+  --dur-instant: 80ms;
+  --dur-fast: 140ms;
+  --dur-normal: 190ms;
+  --dur-exit: 120ms;
+  --dur-panel: 210ms;
+
+  /* Kurva easing */
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-quad: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-press: cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+/* ---------- 1. Tactile Button Press (scale only) ---------- */
+.btn-motion {
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform var(--dur-instant) var(--ease-press),
+    background-color var(--dur-instant) linear,
+    color var(--dur-instant) linear,
+    border-color var(--dur-instant) linear;
+}
+
+.btn-motion:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* ---------- 2. Sliding Tab Active Indicator (GPU scaleX + translate3d) ---------- */
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 1px;
+  height: 2px;
+  background-color: var(--accent);
+  transform-origin: left center;
+  transform: translate3d(0, 0, 0) scaleX(0);
+  transition: transform var(--dur-fast) var(--ease-standard);
+  will-change: transform;
+  pointer-events: none;
+}
+
+/* ---------- 3. Editor Content Cross-Slide Saat Pindah Tab ---------- */
+@keyframes editorTabEnter {
+  from {
+    opacity: 0.88;
+    transform: translate3d(0, 3px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.editor-stage--switching {
+  animation: editorTabEnter var(--dur-fast) var(--ease-out-quint) both;
+}
+
+/* ---------- 4. Drawer Panels (Sidebar & Terminal — Zero Reflow Slide) ---------- */
+.panel-sidebar,
+.panel-terminal {
+  contain: layout style paint;
+  transition:
+    transform var(--dur-panel) var(--ease-out-quint),
+    opacity var(--dur-panel) var(--ease-out-quint);
+}
+
+.panel-sidebar.is-animating,
+.panel-terminal.is-animating {
+  will-change: transform, opacity;
+}
+
+.panel-sidebar.is-closed {
+  opacity: 0;
+  transform: translate3d(-14px, 0, 0);
+  pointer-events: none;
+}
+
+.panel-terminal.is-closed {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  pointer-events: none;
+}
+
+/* ---------- 5. Ghost Splitter Guide (60fps Drag Resize Tanpa Reflow CM6/xterm) ---------- */
+.resize-ghost {
+  position: fixed;
+  z-index: 900;
+  background-color: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transition: opacity var(--dur-instant) linear;
+}
+
+.resize-ghost--vertical {
+  top: 0;
+  left: 0;
+  width: 2px;
+  height: 100vh;
+}
+
+.resize-ghost--horizontal {
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 2px;
+}
+
+.resize-ghost.is-active {
+  opacity: 0.9;
+}
+
+/* ---------- 6. Modal & Command Palette (Solid Scrim, Zero Blur!) ---------- */
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  background-color: var(--scrim);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-exit) var(--ease-in-quad),
+    visibility 0ms linear var(--dur-exit);
+}
+
+.modal-scrim.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--dur-normal) var(--ease-out-quint),
+    visibility 0ms linear 0ms;
+}
+
+.modal-dialog {
+  contain: layout style paint;
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  will-change: transform, opacity;
+  transition:
+    transform var(--dur-exit) var(--ease-in-quad),
+    opacity var(--dur-exit) var(--ease-in-quad);
+}
+
+.modal-scrim.is-open .modal-dialog {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  transition:
+    transform var(--dur-normal) var(--ease-out-quint),
+    opacity var(--dur-normal) var(--ease-out-quint);
+}
+
+/* ---------- 7. Runtime Progress Bar (scaleX GPU-Smooth) ---------- */
+.progress-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  overflow: hidden;
+  background-color: var(--bg-active);
+  border: 1px solid transparent;
+}
+
+.progress-fill {
+  width: 100%;
+  height: 100%;
+  background-color: var(--accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
+  transition: transform 110ms linear;
+}
+
+@keyframes progressShimmer {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.progress-track.is-indeterminate .progress-fill {
+  transform: scaleX(1);
+  background-color: transparent;
+}
+
+.progress-track.is-indeterminate .progress-fill::after {
+  content: "";
+  display: block;
+  width: 45%;
+  height: 100%;
+  background-color: var(--accent);
+  will-change: transform;
+  animation: progressShimmer 900ms var(--ease-standard) infinite;
+}
+
+/* ---------- 8. Toast Notification Enter / Exit ---------- */
+@keyframes toastEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes toastExit {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(10px, 0, 0);
+  }
+}
+
+.toast-item {
+  animation: toastEnter var(--dur-normal) var(--ease-out-quint) both;
+}
+
+.toast-item.is-leaving {
+  animation: toastExit var(--dur-fast) var(--ease-in-quad) both;
+}
+
+/* ---------- 9. Subtle List Reveal (hanya untuk folder <= 25 item) ---------- */
+@keyframes listItemEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(-4px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.file-tree__row--entering {
+  animation: listItemEnter var(--dur-fast) var(--ease-out-quint) both;
+}
+
+/* ---------- 10. Theme Cross-Fade ----------
+   A snapshot-free fade: an overlay painted in the OLD editor colour covers the
+   window, the theme swaps underneath, then the overlay fades out (opacity only). */
+.theme-fade {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 320ms var(--ease-standard);
+}
+
+.theme-fade.is-leaving {
+  opacity: 0;
+}
+
+/* ---------- 11. Reduced Motion Accessibility & Ultra-Old Hardware Mode ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

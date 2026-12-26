@@ -1,0 +1,388 @@
+# IPC API Contract — LazyEditor (Frontend ↔ Rust Backend)
+
+Semua komunikasi antara Frontend (`src/js/ipc.js`) dan Backend Rust (`src-tauri/src/`) melewati **Tauri 2.0 Commands (`invoke`)**, **Events (`listen`)**, dan **Channels (`Channel`)**.
+
+**Aturan Umum:**
+- Semua command mengembalikan `Result<T, ApiError>`.
+- Path selalu dikirim sebagai string absolut UTF-8 (`string`). Backend wajib memvalidasi melalui `path_guard.rs`.
+- Tidak ada operasi blocking panjang yang berjalan langsung di main thread UI.
+
+---
+
+## 1. Format Error Standar (`ApiError`)
+
+```json
+{
+  "code": "PATH_OUTSIDE_WORKSPACE",
+  "message": "Akses ditolak: path berada di luar workspace aktif.",
+  "detail": null
+}
+```
+
+### Daftar Kode Error Baku
+| Kode Error | Makna |
+|---|---|
+| `NO_WORKSPACE` | Belum ada folder workspace yang aktif. |
+| `PATH_OUTSIDE_WORKSPACE` | Upaya akses file di luar workspace (path traversal ditolak). |
+| `NOT_FOUND` | File, folder, runtime, atau sesi PTY tidak ditemukan. |
+| `ALREADY_EXISTS` | File atau folder tujuan sudah ada saat create/rename. |
+| `BINARY_FILE` | File terdeteksi sebagai biner (null byte / non-UTF8) sehingga tidak dapat diedit sebagai teks. |
+| `FILE_TOO_LARGE` | Ukuran file melewati batas edit teks aman (`> 15 MB`). |
+| `IO_ERROR` | Kegagalan baca/tulis/hapus sistem file OS. |
+| `NETWORK_ERROR` | Gagal mengunduh manifest atau arsip runtime. |
+| `CHECKSUM_MISMATCH` | SHA-256 arsip runtime tidak cocok dengan manifest. |
+| `EXTRACT_ERROR` | Gagal mengekstrak arsip `.tar.zst` atau terdeteksi entri tidak aman. |
+| `DOWNLOAD_CANCELLED` | Unduhan dibatalkan oleh pengguna. |
+| `RUNTIME_NOT_INSTALLED` | Bahasa target belum memiliki runtime terpasang. |
+| `PTY_ERROR` | Gagal membuat, menulis, mengubah ukuran, atau menutup sesi PTY. |
+| `UNSUPPORTED_LANGUAGE` | Ekstensi file belum didukung oleh one-click runner. |
+| `INVALID_INPUT` | Parameter input tidak valid (nama file kosong, karakter terlarang, dll.). |
+
+---
+
+## 2. File System & Workspace Commands (`fs_ops.rs`)
+
+### 2.1 `set_workspace`
+Menetapkan folder workspace aktif yang telah dipilih pengguna dan mengembalikan daftar entri level pertama.
+- **Args:** `{ "rootPath": "/Users/user/Projects/latihan" }`
+- **Response:**
+```json
+{
+  "rootPath": "/Users/user/Projects/latihan",
+  "name": "latihan",
+  "entries": [
+    {
+      "name": "src",
+      "path": "/Users/user/Projects/latihan/src",
+      "isDir": true,
+      "size": 0,
+      "modifiedMs": 1766500000000
+    },
+    {
+      "name": "main.py",
+      "path": "/Users/user/Projects/latihan/main.py",
+      "isDir": false,
+      "size": 412,
+      "modifiedMs": 1766500010000
+    }
+  ]
+}
+```
+- **Catatan Sorting:** Folder selalu di atas file, diurutkan *case-insensitive* alfabetis.
+
+### 2.2 `list_dir`
+Membaca satu level isi direktori (untuk *lazy expansion* di file tree).
+- **Args:** `{ "dirPath": "/Users/user/Projects/latihan/src" }`
+- **Response:** `Array<FileEntry>` (skema identik dengan `entries` di atas).
+
+### 2.3 `list_all_files`
+Mengembalikan daftar path relatif file (menghormati `.gitignore`, maksimal 5.000 entri) untuk *Quick Open (`Cmd/Ctrl+P`)*.
+- **Args:** `{ "maxEntries": 5000 }`
+- **Response:**
+```json
+{
+  "truncated": false,
+  "files": [
+    { "relPath": "main.py", "absPath": "/Users/user/Projects/latihan/main.py" },
+    { "relPath": "src/App.java", "absPath": "/Users/user/Projects/latihan/src/App.java" }
+  ]
+}
+```
+
+### 2.4 `read_file`
+Membaca isi file teks UTF-8 dengan pengecekan biner & ukuran.
+- **Args:** `{ "path": "/Users/user/Projects/latihan/main.py" }`
+- **Response:**
+```json
+{
+  "path": "/Users/user/Projects/latihan/main.py",
+  "content": "print('Halo LazyEditor')\n",
+  "size": 25,
+  "lineEnding": "lf",
+  "warning": null
+}
+```
+- **Behavior:**
+  - `5 MB < size <= 15 MB`: tetap dibaca, `warning: "LARGE_FILE"`.
+  - `size > 15 MB`: return error `FILE_TOO_LARGE`.
+  - Terdeteksi `\0` di 8 KB awal atau UTF-8 invalid: return error `BINARY_FILE`.
+
+### 2.5 `write_file`
+Menulis konten file secara **atomik** (tulis ke file sementara sibling → `fsync` → `rename`).
+- **Args:**
+```json
+{
+  "path": "/Users/user/Projects/latihan/main.py",
+  "content": "print('Updated')\n"
+}
+```
+- **Response:** `{ "path": "...", "bytesWritten": 17, "modifiedMs": 1766500099000 }`
+
+### 2.6 `create_entry`
+Membuat file baru (kosong) atau direktori baru.
+- **Args:** `{ "parentDir": "...", "name": "utils.py", "isDir": false }`
+- **Response:** `FileEntry`
+
+### 2.7 `rename_entry`
+Mengganti nama file atau folder.
+- **Args:** `{ "oldPath": "...", "newName": "helper.py" }`
+- **Response:** `FileEntry`
+
+### 2.8 `delete_entry`
+Menghapus file atau folder secara rekursif (wajib konfirmasi eksplisit di UI sebelum invoke).
+- **Args:** `{ "path": "..." }`
+- **Response:** `{ "deleted": true, "path": "..." }`
+
+### 2.9 `register_single_file`
+Mengizinkan **satu file di luar workspace** yang dipilih pengguna lewat dialog OS (Open File / Save As tanpa folder terbuka) atau di-*drag-and-drop* ke jendela. Path file dicatat di `allowed_single_files` (lihat `SECURITY.md` §3). Folder **tidak** dicatat; frontend membukanya lewat `set_workspace`.
+- **Args:** `{ "path": "/Users/user/Desktop/hello.py" }` (file boleh belum ada; folder induknya wajib ada)
+- **Response:** `{ "path": "<path kanonik>", "isDir": false }`
+
+### 2.10 `sample_workspace`
+Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hello.java`, `hello.js` yang langsung bisa di-Run, lalu mengembalikan path-nya. File yang sudah diedit pengguna tidak ditimpa. Dipakai tombol **Coba contoh** dan sebagai workspace default di Android (pemilih folder Android mengembalikan URI `content://`).
+- **Args:** `{}`
+- **Response:** `{ "path": "<path kanonik>" }` → frontend memanggil `set_workspace` dengan path ini.
+
+---
+
+## 3. Search Commands (`search.rs`)
+
+### 3.1 `search_in_workspace`
+Pencarian teks lintas file berbasis `ignore::WalkBuilder`.
+- **Args:**
+```json
+{
+  "query": "Scanner",
+  "caseSensitive": false,
+  "useRegex": false,
+  "maxResults": 200
+}
+```
+- **Response:**
+```json
+{
+  "totalMatches": 2,
+  "truncated": false,
+  "elapsedMs": 14,
+  "results": [
+    {
+      "absPath": "/Users/user/Projects/latihan/Main.java",
+      "relPath": "Main.java",
+      "line": 1,
+      "column": 18,
+      "preview": "import java.util.Scanner;"
+    }
+  ]
+}
+```
+- **Catatan:** `column` 1-based dalam satuan UTF-16 (langsung cocok dengan offset JS/CodeMirror). Satu hasil per baris yang cocok; `totalMatches` = jumlah baris cocok. File > 2 MB dan file biner dilewati. Regex tidak valid → `INVALID_INPUT`.
+
+---
+
+## 4. Terminal PTY Commands & Streaming (`pty.rs`)
+
+### 4.1 `pty_spawn`
+Membuka sesi pseudo-terminal native (Zsh/Bash di macOS, PowerShell di Windows) dengan `Channel` streaming ter-batch (16ms / 16 KB).
+- **Args:**
+```json
+{
+  "sessionId": "term-1",
+  "cwd": "/Users/user/Projects/latihan",
+  "cols": 96,
+  "rows": 24,
+  "onOutput": "<Tauri Channel>"
+}
+```
+- **Channel Payload (`onOutput`):**
+```json
+{
+  "sessionId": "term-1",
+  "data": "user@host latihan % ",
+  "eof": false,
+  "exitCode": null
+}
+```
+- **Catatan Environment:** Backend otomatis menambahkan `TERM=xterm-256color`, `COLORTERM=truecolor`, dan `PYTHONUNBUFFERED=1` (+ `LANG=en_US.UTF-8` di macOS bila kosong — app yang dibuka dari Finder tidak punya `LANG`).
+- `cwd` opsional (`null` → home directory). `sessionId` hanya `[A-Za-z0-9_-]`, maks 64 karakter. Shell macOS dijalankan sebagai login shell (`-l`) agar `PATH` lengkap.
+- Saat shell berakhir, Channel mengirim payload terakhir dengan `eof: true` dan `exitCode`.
+
+### 4.2 `pty_write`
+Mengirim input pengguna (ketikan atau tombol control seperti `\x03` untuk Ctrl+C) ke sesi PTY.
+- **Args:** `{ "sessionId": "term-1", "data": "ls -la\r" }`
+- **Response:** `{ "ok": true }`
+
+### 4.3 `pty_resize`
+Menyesuaikan dimensi kolom/baris PTY agar sinkron dengan `xterm.js`.
+- **Args:** `{ "sessionId": "term-1", "cols": 120, "rows": 28 }`
+- **Response:** `{ "ok": true }`
+
+### 4.4 `pty_kill`
+Menutup sesi PTY dan membersihkan proses anak.
+- **Args:** `{ "sessionId": "term-1" }`
+- **Response:** `{ "killed": true }`
+
+---
+
+## 5. Runtime Manager Commands & Events (`runtime_mgr.rs`)
+
+### 5.1 `runtime_get_catalog`
+Mengembalikan daftar runtime yang didukung beserta status lokal (`installed` / `not_installed` / `installing` / `coming_soon`) tanpa wajib terhubung internet (menggunakan cache/built-in metadata jika offline).
+- **Args:** `{ "refreshRemote": false }`
+- **Response:**
+```json
+{
+  "platform": "darwin-x86_64",
+  "manifestVersion": "2026.12.1",
+  "fromCache": true,
+  "remoteError": null,
+  "runtimes": [
+    {
+      "id": "python",
+      "name": "Python",
+      "version": "3.12.8",
+      "variant": "native",
+      "status": "installed",
+      "archiveSizeBytes": 18500000,
+      "installedSizeBytes": 49000000,
+      "installPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.8",
+      "binaryPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.8/bin/python3",
+      "description": "Portable CPython 3.12 siap pakai tanpa setup PATH.",
+      "available": true
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "version": "21.0.5-slim",
+      "variant": "jlink",
+      "status": "not_installed",
+      "archiveSizeBytes": 54000000,
+      "installedSizeBytes": 128000000,
+      "installPath": null,
+      "binaryPath": null,
+      "description": "OpenJDK 21 slim (termasuk javac & java).",
+      "available": true
+    },
+    {
+      "id": "node",
+      "name": "JavaScript / Node.js",
+      "version": "planned",
+      "variant": "native",
+      "status": "coming_soon",
+      "archiveSizeBytes": 0,
+      "installedSizeBytes": 0,
+      "installPath": null,
+      "binaryPath": null,
+      "description": "Akan tersedia pada ekspansi Fase 3.",
+      "available": false
+    }
+  ]
+}
+```
+
+- `remoteError`: berisi alasan (offline, HTTP error, manifest rusak) bila `refreshRemote: true` gagal dan data jatuh ke cache/bawaan. `manifestVersion: "builtin"` = metadata bawaan tanpa artefak.
+- `archiveSizeBytes`/`installedSizeBytes` = `0` bila manifest belum punya artefak untuk platform ini.
+- URL manifest default: `https://raw.githubusercontent.com/Nazca13/lazy-editor-runtimes/main/runtime-manifest.json`, bisa ditimpa env `LAZYEDITOR_MANIFEST_URL` (tetap wajib HTTPS) untuk pengujian.
+
+### 5.2 `runtime_install`
+Memulai proses asinkron: Download (`.tar.zst.part`) → Verify SHA-256 → Safe Extract → chmod `+x` (Unix) → Register status.
+- **Args:** `{ "runtimeId": "java", "variant": "jlink" }` (`variant` opsional / `null`)
+- **Response (segera dikembalikan setelah job dimulai):** `{ "started": true, "runtimeId": "java" }`
+- **Progress Event:** `runtime://progress`
+
+### 5.3 `runtime_cancel_install`
+Membatalkan unduhan runtime yang sedang berlangsung dan menghapus file sementara `.part`.
+- **Args:** `{ "runtimeId": "java" }`
+- **Response:** `{ "cancelled": true }`
+
+### 5.4 `runtime_uninstall`
+Menghapus direktori runtime terpasang untuk menghemat penyimpanan.
+- **Args:** `{ "runtimeId": "java" }`
+- **Response:** `{ "removed": true, "freedBytes": 128000000 }`
+
+### 5.5 Event `runtime://progress`
+Dipancarkan maksimal setiap **80ms** atau kenaikan **+1%** selama download/verifikasi/ekstraksi.
+```json
+{
+  "runtimeId": "java",
+  "phase": "downloading",
+  "downloadedBytes": 16200000,
+  "totalBytes": 54000000,
+  "percent": 30.0,
+  "speedBytesPerSec": 3240000,
+  "message": "Mengunduh OpenJDK 21 slim...",
+  "errorCode": null
+}
+```
+- `errorCode` terisi kode `ApiError` (mis. `CHECKSUM_MISMATCH`, `NETWORK_ERROR`, `EXTRACT_ERROR`) saat `phase: "error"`.
+Nilai `phase`: `"connecting" | "downloading" | "verifying" | "extracting" | "completed" | "cancelled" | "error"`.
+
+---
+
+## 6. One-Click Code Runner Command (`runner.rs`)
+
+### 6.1 `runner_build_command`
+Tidak mem-spawn proses tersembunyi — mengembalikan *command line string* aman (sudah di-quote sesuai OS shell) untuk dieksekusi di sesi PTY aktif agar input interaktif (`input()`, `Scanner`) berfungsi penuh dan warna ANSI tetap utuh!
+- **Args:**
+```json
+{
+  "filePath": "/Users/user/Projects/latihan/Main.java",
+  "sessionId": "term-1"
+}
+```
+- **Response:**
+```json
+{
+  "language": "java",
+  "runtimeId": "java",
+  "command": "\u0015'/path/to/javac' -encoding UTF-8 -d '/path/to/java-build/a1b2c3' -sourcepath '/Users/user/Projects/latihan' '/Users/user/Projects/latihan/Main.java' && '/path/to/java' -cp '/path/to/java-build/a1b2c3' 'Main'; printf '\\033]7770;%s\\007' \"$?\"\r",
+  "displayLabel": "Java 21.0.5-slim • Main.java"
+}
+```
+- **Aturan Quoting:**
+  - macOS (POSIX): single-quote escaping aman (`'...'`).
+  - Windows (PowerShell): gunakan call operator `& 'C:\path\to\python.exe' 'C:\path\file.py'`.
+- **Error Khusus:** Jika runtime belum terpasang, return `ApiError { code: "RUNTIME_NOT_INSTALLED", detail: "python" | "java" }` supaya frontend otomatis menampilkan dialog instalasi cepat. `sessionId` yang tidak ada → `NOT_FOUND`.
+- **Penanda selesai:** command diakhiri sequence OSC privat `ESC ] 7770 ; <exitCode> BEL` (POSIX: `printf '\033]7770;%s\007' "$?"`, PowerShell: `Write-Host` dengan `[char]27`). `terminal.js` menangkapnya via `term.parser.registerOscHandler(7770)` (tidak tampil di layar) untuk mengembalikan tombol **Stop → Run**.
+- **POSIX:** command diawali `\x15` (Ctrl+U) untuk membersihkan ketikan setengah jadi di prompt.
+- **Java:** `javac` menerima `-sourcepath <source_root>` (folder file dikurangi segmen `package`) agar kelas lain di proyek ikut terkompilasi.
+
+---
+
+## 7. Settings & Session Commands (`settings.rs`)
+
+### 7.1 `settings_get`
+- **Args:** `{}`
+- **Response:**
+```json
+{
+  "theme": "onedark",
+  "editorFontSize": 14,
+  "terminalFontSize": 13,
+  "tabSize": 4,
+  "useSpaces": true,
+  "wordWrap": false,
+  "autoSaveOnRun": true,
+  "reducedMotion": false
+}
+```
+
+- `theme`: salah satu `onedark` (default), `aurora`, `midnight`, `arctic`, `mocha`, `paper`, `sepia`. Nilai lain dikembalikan ke default.
+
+### 7.2 `settings_update`
+Menyimpan pembaruan parsial atau penuh secara atomik ke `settings.json`.
+- **Args:** `{ "settings": { ... } }`
+- **Response:** objek settings final yang telah tersimpan.
+
+### 7.3 `session_get` & `session_save`
+Menyimpan state ringan aplikasi untuk *restore* instan pada boot berikutnya.
+```json
+{
+  "lastWorkspace": "/Users/user/Projects/latihan",
+  "openTabs": ["/Users/user/Projects/latihan/main.py"],
+  "activeTab": "/Users/user/Projects/latihan/main.py",
+  "sidebarOpen": true,
+  "sidebarWidth": 240,
+  "terminalOpen": false,
+  "terminalHeight": 230
+}
+```

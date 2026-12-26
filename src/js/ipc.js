@@ -1,0 +1,87 @@
+// Single gateway to the Rust backend. Names/payloads mirror Docs/API.md exactly.
+import { invoke, Channel } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+
+/** Error thrown by every ipc.* call: `{ code, message, detail }` from ApiError. */
+export class IpcError extends Error {
+  /** @param {{code?: string, message?: string, detail?: any}} payload */
+  constructor(payload) {
+    super(payload?.message || 'Terjadi kesalahan tak terduga.');
+    this.code = payload?.code || 'UNKNOWN';
+    this.detail = payload?.detail ?? null;
+  }
+}
+
+async function call(cmd, args) {
+  try {
+    return await invoke(cmd, args);
+  } catch (err) {
+    if (err && typeof err === 'object' && 'code' in err) throw new IpcError(err);
+    throw new IpcError({ code: 'IPC_ERROR', message: String(err) });
+  }
+}
+
+/**
+ * @typedef {{name: string, path: string, isDir: boolean, size: number, modifiedMs: number}} FileEntry
+ * @typedef {{sessionId: string, data: string, eof: boolean, exitCode: number | null}} PtyOutput
+ */
+
+export const ipc = {
+  // ---- fs_ops.rs ----
+  /** @returns {Promise<{rootPath: string, name: string, entries: FileEntry[]}>} */
+  setWorkspace: (rootPath) => call('set_workspace', { rootPath }),
+  /** @returns {Promise<FileEntry[]>} */
+  listDir: (dirPath) => call('list_dir', { dirPath }),
+  /** @returns {Promise<{truncated: boolean, files: {relPath: string, absPath: string}[]}>} */
+  listAllFiles: (maxEntries = 5000) => call('list_all_files', { maxEntries }),
+  /** @returns {Promise<{path: string, content: string, size: number, lineEnding: 'lf'|'crlf', warning: string|null}>} */
+  readFile: (path) => call('read_file', { path }),
+  /** @returns {Promise<{path: string, bytesWritten: number, modifiedMs: number}>} */
+  writeFile: (path, content) => call('write_file', { path, content }),
+  /** @returns {Promise<FileEntry>} */
+  createEntry: (parentDir, name, isDir) => call('create_entry', { parentDir, name, isDir }),
+  /** @returns {Promise<FileEntry>} */
+  renameEntry: (oldPath, newName) => call('rename_entry', { oldPath, newName }),
+  /** @returns {Promise<{deleted: boolean, path: string}>} */
+  deleteEntry: (path) => call('delete_entry', { path }),
+  /** Allow a file picked via OS dialog outside the workspace. @returns {Promise<{path: string}>} */
+  registerSingleFile: (path) => call('register_single_file', { path }),
+  sampleWorkspace: () => call('sample_workspace'),
+  closeWorkspace: () => call('close_workspace'),
+  openNewWindow: (folder = null) => call('open_new_window', { folder }),
+  startupFolder: () => call('startup_folder'),
+  menuSetAutoSave: (checked) => call('menu_set_auto_save', { checked }),
+
+  // ---- search.rs ----
+  searchInWorkspace: (query, caseSensitive, useRegex, maxResults = 200) =>
+    call('search_in_workspace', { query, caseSensitive, useRegex, maxResults }),
+
+  // ---- pty.rs ----
+  /** @param {(msg: PtyOutput) => void} onMessage */
+  ptySpawn: (sessionId, cwd, cols, rows, onMessage) => {
+    const onOutput = new Channel();
+    onOutput.onmessage = onMessage;
+    return call('pty_spawn', { sessionId, cwd, cols, rows, onOutput });
+  },
+  ptyWrite: (sessionId, data) => call('pty_write', { sessionId, data }),
+  ptyResize: (sessionId, cols, rows) => call('pty_resize', { sessionId, cols, rows }),
+  ptyKill: (sessionId) => call('pty_kill', { sessionId }),
+
+  // ---- runtime_mgr.rs ----
+  runtimeGetCatalog: (refreshRemote = false) => call('runtime_get_catalog', { refreshRemote }),
+  runtimeInstall: (runtimeId, variant = null) => call('runtime_install', { runtimeId, variant }),
+  runtimeCancelInstall: (runtimeId) => call('runtime_cancel_install', { runtimeId }),
+  runtimeUninstall: (runtimeId) => call('runtime_uninstall', { runtimeId }),
+  /** @param {(p: any) => void} handler @returns {Promise<() => void>} */
+  onRuntimeProgress: (handler) => listen('runtime://progress', (e) => handler(e.payload)),
+
+  // ---- runner.rs ----
+  /** @returns {Promise<{language: string, runtimeId: string, command: string, displayLabel: string}>} */
+  runnerBuildCommand: (filePath, sessionId) => call('runner_build_command', { filePath, sessionId }),
+
+  // ---- settings.rs ----
+  settingsGet: () => call('settings_get'),
+  settingsUpdate: (settings) => call('settings_update', { settings }),
+  sessionGet: () => call('session_get'),
+  sessionSave: (session) => call('session_save', { session }),
+};

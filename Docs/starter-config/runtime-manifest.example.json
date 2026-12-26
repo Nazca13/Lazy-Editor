@@ -1,0 +1,98 @@
+{
+  "manifestVersion": "2026.12.1",
+  "updatedAt": "2026-12-23T00:00:00Z",
+  "runtimes": [
+    {
+      "id": "python",
+      "name": "Python",
+      "version": "3.12.8",
+      "variant": "native",
+      "description": "Portable CPython 3.12 lengkap dengan standard library tanpa setup PATH.",
+      "available": true,
+      "artifacts": {
+        "darwin-x86_64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/python-3.12.8-darwin-x86_64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 18500000,
+          "installedSizeBytes": 49000000,
+          "entryBinary": "bin/python3"
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/python-3.12.8-darwin-aarch64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 17800000,
+          "installedSizeBytes": 47000000,
+          "entryBinary": "bin/python3"
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/python-3.12.8-windows-x86_64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 19200000,
+          "installedSizeBytes": 51000000,
+          "entryBinary": "python.exe"
+        }
+      }
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "version": "21.0.5-slim",
+      "variant": "jlink",
+      "description": "OpenJDK 21 slim hasil jlink (mencakup javac + java).",
+      "available": true,
+      "artifacts": {
+        "darwin-x86_64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/java-21.0.5-slim-darwin-x86_64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 54000000,
+          "installedSizeBytes": 128000000,
+          "entryBinary": "bin/java",
+          "compilerBinary": "bin/javac"
+        },
+        "darwin-aarch64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/java-21.0.5-slim-darwin-aarch64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 52000000,
+          "installedSizeBytes": 124000000,
+          "entryBinary": "bin/java",
+          "compilerBinary": "bin/javac"
+        },
+        "windows-x86_64": {
+          "url": "https://github.com/Nazca13/lazy-editor-runtimes/releases/download/v2026.12.1/java-21.0.5-slim-windows-x86_64.tar.zst",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+          "archiveSizeBytes": 55000000,
+          "installedSizeBytes": 131000000,
+          "entryBinary": "bin/java.exe",
+          "compilerBinary": "bin/javac.exe"
+        }
+      }
+    },
+    {
+      "id": "node",
+      "name": "JavaScript / Node.js",
+      "version": "planned",
+      "variant": "native",
+      "description": "Dijadwalkan pada Fase 3 ekspansi bahasa.",
+      "available": false,
+      "artifacts": {}
+    },
+    {
+      "id": "cpp",
+      "name": "C / C++",
+      "version": "planned",
+      "variant": "tcc-or-zig",
+      "description": "Dijadwalkan pada Fase 3 ekspansi bahasa.",
+      "available": false,
+      "artifacts": {}
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "version": "planned",
+      "variant": "native",
+      "description": "Dijadwalkan pada Fase 3 ekspansi bahasa.",
+      "available": false,
+      "artifacts": {}
+    }
+  ]
+}

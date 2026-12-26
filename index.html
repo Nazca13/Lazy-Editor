@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="id" data-theme="onedark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LazyEditor</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/styles/main.css" />
+    <script type="module" src="/src/js/main.js"></script>
+  </head>
+
+  <body>
+    <div id="app" class="app">
+      <header class="titlebar" data-tauri-drag-region>
+        <div class="titlebar__left" data-tauri-drag-region>
+          <button class="icon-btn" id="app-menu-btn" data-action="app-menu" data-icon="menu" title="Menu" aria-label="Menu aplikasi" aria-haspopup="menu"></button>
+          <button class="icon-btn" data-action="toggle-sidebar" data-icon="sidebar" title="Sidebar (Ctrl/Cmd+B)" aria-label="Tampilkan/sembunyikan sidebar"></button>
+          <span class="titlebar__title" id="window-title" data-tauri-drag-region>LazyEditor</span>
+        </div>
+        <button class="command-center" data-action="quick-open" title="Cari file (Ctrl/Cmd+P)">
+          <span data-icon="search"></span>
+          <span class="command-center__label" id="command-center-label">Cari file</span>
+          <kbd class="command-center__kbd" id="command-center-kbd"></kbd>
+        </button>
+        <div class="titlebar__right" data-tauri-drag-region>
+          <button class="icon-btn" data-action="toggle-terminal" data-icon="panel" title="Terminal (Ctrl/Cmd+J)" aria-label="Tampilkan/sembunyikan terminal"></button>
+          <button class="btn btn--run btn-motion" id="run-btn" title="Run (F5 / Ctrl/Cmd+Enter)">
+            <span class="btn__icon" data-icon="play"></span>
+            <span class="btn__label">Run</span>
+          </button>
+        </div>
+      </header>
+
+      <nav class="activitybar" aria-label="Navigasi">
+        <button class="activitybar__btn is-active" data-sidebar-view="explorer" data-icon="files" title="Explorer (Ctrl/Cmd+Shift+E)" aria-label="Explorer"></button>
+        <button class="activitybar__btn" data-sidebar-view="search" data-icon="searchLg" title="Cari (Ctrl/Cmd+Shift+F)" aria-label="Cari"></button>
+        <button class="activitybar__btn" data-action="open-runtimes" title="Runtime Manager" aria-label="Runtime Manager">
+          <span data-icon="box"></span>
+          <span class="activitybar__dot" id="runtime-dot"></span>
+        </button>
+        <button class="activitybar__btn phone-only" data-action="toggle-terminal" data-icon="terminal" title="Terminal" aria-label="Terminal"></button>
+        <div class="activitybar__spacer"></div>
+        <button class="activitybar__btn" data-action="open-settings" data-icon="gear" title="Pengaturan (Ctrl/Cmd+,)" aria-label="Pengaturan"></button>
+      </nav>
+
+      <aside class="panel-sidebar" id="sidebar">
+        <section class="sidebar__view is-active" data-view="explorer">
+          <div class="sidebar__header">
+            <span class="sidebar__title">Explorer</span>
+          </div>
+          <div class="sidebar__section">
+            <span class="sidebar__section-title" id="workspace-name">Tidak ada folder</span>
+            <div class="sidebar__actions">
+              <button class="icon-btn icon-btn--sm" data-action="new-file" data-icon="filePlus" title="File baru" aria-label="File baru"></button>
+              <button class="icon-btn icon-btn--sm" data-action="new-folder" data-icon="folderPlus" title="Folder baru" aria-label="Folder baru"></button>
+              <button class="icon-btn icon-btn--sm" data-action="refresh-tree" data-icon="refresh" title="Refresh" aria-label="Refresh"></button>
+              <button class="icon-btn icon-btn--sm" data-action="collapse-tree" data-icon="collapse" title="Tutup semua folder" aria-label="Tutup semua folder"></button>
+            </div>
+          </div>
+          <div class="file-tree" id="file-tree" role="tree" tabindex="0"></div>
+          <div class="sidebar__empty" id="tree-empty">
+            <p>Belum ada folder yang dibuka.</p>
+            <button class="btn btn--primary btn--block btn-motion" data-action="open-folder">Buka folder</button>
+            <button class="btn btn--outline btn--block btn-motion" data-action="open-sample">Coba contoh</button>
+            <p class="sidebar__hint desktop-only">Atau seret folder/file ke jendela ini.</p>
+          </div>
+        </section>
+
+        <section class="sidebar__view" data-view="search">
+          <div class="sidebar__header">
+            <span class="sidebar__title">Cari</span>
+          </div>
+          <div class="search-box">
+            <div class="search-field">
+              <input class="input" id="search-input" type="search" placeholder="Cari di workspace" spellcheck="false" autocomplete="off" />
+              <div class="search-field__toggles">
+                <button class="toggle" id="search-case" title="Huruf besar/kecil sama persis" aria-pressed="false">Aa</button>
+                <button class="toggle" id="search-regex" title="Regex" aria-pressed="false">.*</button>
+              </div>
+            </div>
+          </div>
+          <div class="search-summary" id="search-summary"></div>
+          <div class="search-results" id="search-results"></div>
+        </section>
+      </aside>
+
+      <main class="workbench" id="workbench">
+        <div class="tab-bar" id="tab-bar">
+          <div class="tab-bar__scroll" id="tab-list" role="tablist">
+            <div class="tab-indicator" id="tab-indicator"></div>
+          </div>
+        </div>
+        <div class="breadcrumb" id="breadcrumb"></div>
+
+        <div class="editor-stage" id="editor-stage">
+          <div class="editor-host" id="editor-host"></div>
+          <div class="welcome" id="welcome">
+            <div class="welcome__inner">
+              <h1 class="welcome__title">LazyEditor</h1>
+              <p class="welcome__tagline">Buka folder, tulis kode, tekan Run.</p>
+              <div class="welcome__grid">
+                <section>
+                  <h2 class="welcome__heading">Mulai</h2>
+                  <ul class="welcome__links">
+                    <li><button class="link-btn" data-action="open-folder"><span data-icon="folder"></span>Buka folder…</button></li>
+                    <li class="desktop-only"><button class="link-btn" data-action="open-file"><span data-icon="file"></span>Buka file…</button></li>
+                    <li><button class="link-btn" data-action="open-sample"><span data-icon="play"></span>Coba contoh (Python, Java, JS)</button></li>
+                    <li><button class="link-btn" data-action="new-untitled"><span data-icon="filePlus"></span>File baru</button></li>
+                    <li class="desktop-only"><button class="link-btn" data-action="open-runtimes"><span data-icon="terminal"></span>Pasang Python / Java</button></li>
+                  </ul>
+                </section>
+                <section class="welcome__shortcuts">
+                  <h2 class="welcome__heading">Pintasan</h2>
+                  <dl class="welcome__keys" id="welcome-keys"></dl>
+                </section>
+              </div>
+            </div>
+          </div>
+          <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+            <div class="drop-overlay__card">Lepas untuk membuka</div>
+          </div>
+        </div>
+
+        <div class="keybar" id="keybar" role="toolbar" aria-label="Simbol kode"></div>
+
+        <div class="splitter splitter--horizontal is-hidden" id="terminal-splitter" role="separator" aria-orientation="horizontal"></div>
+
+        <section class="panel-terminal is-closed is-hidden" id="terminal-panel" data-view="terminal">
+          <div class="terminal-bar">
+            <div class="panel-tabs" role="tablist">
+              <button class="panel-tab" data-panel-view="problems" role="tab">Problems <span class="panel-tab__badge" id="problems-badge"></span></button>
+              <button class="panel-tab" data-panel-view="output" role="tab">Output</button>
+              <button class="panel-tab is-active" data-panel-view="terminal" role="tab">Terminal</button>
+            </div>
+            <div class="panel-view-actions" data-for="terminal">
+              <div class="terminal-tabs" id="terminal-tabs"></div>
+              <button class="icon-btn icon-btn--sm" data-action="new-terminal" data-icon="plus" title="Terminal baru" aria-label="Terminal baru"></button>
+            </div>
+            <div class="spacer"></div>
+            <div class="panel-view-actions" data-for="terminal">
+              <button class="btn btn--small btn--danger" data-action="stop" title="Stop (Shift+F5)">Stop</button>
+              <button class="icon-btn icon-btn--sm" data-action="clear-terminal" data-icon="clear" title="Bersihkan" aria-label="Bersihkan terminal"></button>
+            </div>
+            <div class="panel-view-actions" data-for="output">
+              <button class="icon-btn icon-btn--sm" data-action="clear-output" data-icon="clear" title="Bersihkan output" aria-label="Bersihkan output"></button>
+            </div>
+            <div class="panel-view-actions" data-for="problems">
+              <button class="icon-btn icon-btn--sm" data-action="clear-problems" data-icon="clear" title="Hapus masalah dari Run" aria-label="Hapus masalah dari Run"></button>
+            </div>
+            <button class="icon-btn icon-btn--sm" data-action="close-panel" data-icon="x" title="Tutup panel (Ctrl/Cmd+J)" aria-label="Tutup panel"></button>
+          </div>
+          <div class="panel-body">
+            <div class="panel-view" data-view="problems" id="problems-view"></div>
+            <div class="panel-view" data-view="output" id="output-view" tabindex="0"></div>
+            <div class="terminal-host panel-view" data-view="terminal" id="terminal-host"></div>
+          </div>
+        </section>
+      </main>
+
+      <div class="sidebar-scrim" id="sidebar-scrim"></div>
+      <div class="splitter splitter--vertical" id="sidebar-splitter" role="separator" aria-orientation="vertical"></div>
+
+      <footer class="statusbar">
+        <button class="statusbar__btn statusbar__problems" id="status-problems" data-action="show-problems" title="Problems (Ctrl/Cmd+Shift+M)"></button>
+        <span class="statusbar__item statusbar__item--run" id="status-runtime"></span>
+        <button class="statusbar__btn" id="status-autosave" data-action="toggle-autosave" title="Klik untuk menyalakan/mematikan Auto Save"></button>
+        <div class="spacer"></div>
+        <button class="statusbar__btn" id="status-cursor" data-action="goto-line" title="Pergi ke baris (Ctrl+G)"></button>
+        <button class="statusbar__btn" id="status-indent" data-action="open-settings" title="Indentasi"></button>
+        <span class="statusbar__item" id="status-eol"></span>
+        <span class="statusbar__item" id="status-encoding"></span>
+        <span class="statusbar__item" id="status-language"></span>
+      </footer>
+    </div>
+
+    <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+  </body>
+</html>

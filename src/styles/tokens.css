@@ -1,0 +1,334 @@
+/* LazyEditor themes. Ids are stored in settings.json and validated by settings.rs
+   (THEMES). Safari 15 floor: no color-mix(), so tints are spelled out as rgba. */
+
+:root,
+[data-theme="onedark"],
+[data-theme="aurora"],
+[data-theme="midnight"],
+[data-theme="arctic"],
+[data-theme="mocha"] {
+  color-scheme: dark;
+  --app-backdrop: none;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.09);
+  --shadow-pop: 0 8px 28px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(5, 6, 9, 0.55);
+  --active-line: rgba(255, 255, 255, 0.035);
+  --indent-guide: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="paper"],
+[data-theme="sepia"] {
+  color-scheme: light;
+  --app-backdrop: none;
+  --bg-hover: rgba(40, 30, 10, 0.05);
+  --bg-active: rgba(40, 30, 10, 0.085);
+  --shadow-pop: 0 8px 28px rgba(30, 25, 15, 0.14), 0 0 0 1px rgba(30, 25, 15, 0.08);
+  --scrim: rgba(30, 25, 15, 0.25);
+  --active-line: rgba(40, 30, 10, 0.035);
+  --indent-guide: rgba(40, 30, 10, 0.07);
+}
+
+/* One Dark */
+:root,
+[data-theme="onedark"] {
+  --bg-chrome: #16191d;
+  --bg-editor: #16191d;
+  --bg-terminal: #16191d;
+  --bg-elevated: #1f232a;
+  --bg-input: #111317;
+  --bg-selected: rgba(82, 139, 255, 0.22);
+  --border-subtle: #23272e;
+  --border-strong: #2f343d;
+  --text-primary: #abb2bf;
+  --text-secondary: #7f848e;
+  --text-muted: #5c6370;
+  --accent: #528bff;
+  --accent-hover: #6f9dff;
+  --accent-ink: #ffffff;
+  --focus-ring: rgba(82, 139, 255, 0.6);
+  --status-ok: #98c379;
+  --status-warn: #e5c07b;
+  --status-err: #e06c75;
+  --selection: rgba(82, 139, 255, 0.28);
+  --search-match: rgba(229, 192, 123, 0.3);
+  --syn-keyword: #c678dd;
+  --syn-control: #c678dd;
+  --syn-string: #98c379;
+  --syn-number: #d19a66;
+  --syn-comment: #7f848e;
+  --syn-function: #61afef;
+  --syn-type: #e5c07b;
+  --syn-operator: #56b6c2;
+  --syn-variable: #e06c75;
+  --syn-property: #e06c75;
+  --syn-tag: #e06c75;
+  --syn-constant: #d19a66;
+  --syn-invalid: #e06c75;
+}
+
+/* Aurora: translucent chrome over a static gradient (no blur: too costly on old GPUs). */
+[data-theme="aurora"] {
+  --app-backdrop: radial-gradient(120% 90% at 0% 0%, #3d6a96 0%, rgba(61, 106, 150, 0) 60%),
+    radial-gradient(90% 80% at 0% 100%, #8a6a3c 0%, rgba(138, 106, 60, 0) 65%),
+    linear-gradient(160deg, #24364d 0%, #2b2a2e 55%, #3a2c1d 100%);
+  --bg-chrome: rgba(24, 26, 32, 0.66);
+  --bg-editor: #111214;
+  --bg-terminal: #111214;
+  --bg-elevated: #1e2025;
+  --bg-input: rgba(10, 11, 14, 0.55);
+  --bg-selected: rgba(91, 140, 255, 0.24);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text-primary: #e6e8ec;
+  --text-secondary: #a8aeb9;
+  --text-muted: #727986;
+  --accent: #5b6cff;
+  --accent-hover: #7584ff;
+  --accent-ink: #ffffff;
+  --focus-ring: rgba(91, 108, 255, 0.6);
+  --status-ok: #6fd08c;
+  --status-warn: #f0c060;
+  --status-err: #ff6b7a;
+  --selection: rgba(91, 140, 255, 0.3);
+  --search-match: rgba(240, 192, 96, 0.3);
+  --syn-keyword: #e37ef2;
+  --syn-control: #e37ef2;
+  --syn-string: #7ee07e;
+  --syn-number: #f6b26b;
+  --syn-comment: #6b7280;
+  --syn-function: #6cb6ff;
+  --syn-type: #5fd7e8;
+  --syn-operator: #c9ced6;
+  --syn-variable: #e6e8ec;
+  --syn-property: #f0c060;
+  --syn-tag: #ff6b7a;
+  --syn-constant: #f6b26b;
+  --syn-invalid: #ff6b7a;
+}
+
+/* Midnight */
+[data-theme="midnight"] {
+  --bg-chrome: #16161e;
+  --bg-editor: #1a1b26;
+  --bg-terminal: #16161e;
+  --bg-elevated: #1f2335;
+  --bg-input: #13131a;
+  --bg-selected: rgba(122, 162, 247, 0.22);
+  --border-subtle: #24283b;
+  --border-strong: #343a55;
+  --text-primary: #c0caf5;
+  --text-secondary: #9aa5ce;
+  --text-muted: #565f89;
+  --accent: #7aa2f7;
+  --accent-hover: #93b4ff;
+  --accent-ink: #16161e;
+  --focus-ring: rgba(122, 162, 247, 0.6);
+  --status-ok: #9ece6a;
+  --status-warn: #e0af68;
+  --status-err: #f7768e;
+  --selection: rgba(122, 162, 247, 0.28);
+  --search-match: rgba(229, 192, 123, 0.3);
+  --syn-keyword: #bb9af7;
+  --syn-control: #bb9af7;
+  --syn-string: #9ece6a;
+  --syn-number: #ff9e64;
+  --syn-comment: #565f89;
+  --syn-function: #7aa2f7;
+  --syn-type: #2ac3de;
+  --syn-operator: #89ddff;
+  --syn-variable: #c0caf5;
+  --syn-property: #73daca;
+  --syn-tag: #f7768e;
+  --syn-constant: #ff9e64;
+  --syn-invalid: #f7768e;
+}
+
+/* Arctic */
+[data-theme="arctic"] {
+  --bg-chrome: #2a2f3a;
+  --bg-editor: #2e3440;
+  --bg-terminal: #2a2f3a;
+  --bg-elevated: #3b4252;
+  --bg-input: #262b35;
+  --bg-selected: rgba(136, 192, 208, 0.22);
+  --border-subtle: #3b4252;
+  --border-strong: #4c566a;
+  --text-primary: #d8dee9;
+  --text-secondary: #a3abb9;
+  --text-muted: #6c7689;
+  --accent: #88c0d0;
+  --accent-hover: #9fd0de;
+  --accent-ink: #2e3440;
+  --focus-ring: rgba(136, 192, 208, 0.6);
+  --status-ok: #a3be8c;
+  --status-warn: #ebcb8b;
+  --status-err: #bf616a;
+  --selection: rgba(136, 192, 208, 0.28);
+  --search-match: rgba(229, 192, 123, 0.3);
+  --syn-keyword: #81a1c1;
+  --syn-control: #81a1c1;
+  --syn-string: #a3be8c;
+  --syn-number: #b48ead;
+  --syn-comment: #616e88;
+  --syn-function: #88c0d0;
+  --syn-type: #8fbcbb;
+  --syn-operator: #81a1c1;
+  --syn-variable: #d8dee9;
+  --syn-property: #ebcb8b;
+  --syn-tag: #bf616a;
+  --syn-constant: #b48ead;
+  --syn-invalid: #bf616a;
+}
+
+/* Mocha */
+[data-theme="mocha"] {
+  --bg-chrome: #181825;
+  --bg-editor: #1e1e2e;
+  --bg-terminal: #181825;
+  --bg-elevated: #2a2b3c;
+  --bg-input: #11111b;
+  --bg-selected: rgba(203, 166, 247, 0.22);
+  --border-subtle: #313244;
+  --border-strong: #45475a;
+  --text-primary: #cdd6f4;
+  --text-secondary: #a6adc8;
+  --text-muted: #6c7086;
+  --accent: #cba6f7;
+  --accent-hover: #d9bdfa;
+  --accent-ink: #1e1e2e;
+  --focus-ring: rgba(203, 166, 247, 0.6);
+  --status-ok: #a6e3a1;
+  --status-warn: #f9e2af;
+  --status-err: #f38ba8;
+  --selection: rgba(203, 166, 247, 0.28);
+  --search-match: rgba(229, 192, 123, 0.3);
+  --syn-keyword: #cba6f7;
+  --syn-control: #f38ba8;
+  --syn-string: #a6e3a1;
+  --syn-number: #fab387;
+  --syn-comment: #6c7086;
+  --syn-function: #89b4fa;
+  --syn-type: #f9e2af;
+  --syn-operator: #94e2d5;
+  --syn-variable: #cdd6f4;
+  --syn-property: #89dceb;
+  --syn-tag: #f38ba8;
+  --syn-constant: #fab387;
+  --syn-invalid: #f38ba8;
+}
+
+/* Paper */
+[data-theme="paper"] {
+  --bg-chrome: #f3f4f6;
+  --bg-editor: #ffffff;
+  --bg-terminal: #fbfbfc;
+  --bg-elevated: #ffffff;
+  --bg-input: #ffffff;
+  --bg-selected: rgba(37, 99, 235, 0.15);
+  --border-subtle: #e2e4e9;
+  --border-strong: #cfd3da;
+  --text-primary: #1f2329;
+  --text-secondary: #5b616e;
+  --text-muted: #8f95a1;
+  --accent: #2563eb;
+  --accent-hover: #1d4fd8;
+  --accent-ink: #ffffff;
+  --focus-ring: rgba(37, 99, 235, 0.6);
+  --status-ok: #15803d;
+  --status-warn: #b45309;
+  --status-err: #dc2626;
+  --selection: rgba(37, 99, 235, 0.2);
+  --search-match: rgba(229, 192, 123, 0.4);
+  --syn-keyword: #8b3fd9;
+  --syn-control: #c0287a;
+  --syn-string: #2f7d32;
+  --syn-number: #c2410c;
+  --syn-comment: #8c929d;
+  --syn-function: #1d63d8;
+  --syn-type: #0e7c74;
+  --syn-operator: #5b616e;
+  --syn-variable: #1f2329;
+  --syn-property: #a15c00;
+  --syn-tag: #c0392b;
+  --syn-constant: #c2410c;
+  --syn-invalid: #dc2626;
+}
+
+/* Sepia */
+[data-theme="sepia"] {
+  --bg-chrome: #efe6d2;
+  --bg-editor: #fbf5e6;
+  --bg-terminal: #f6efdd;
+  --bg-elevated: #fffaf0;
+  --bg-input: #fffaf0;
+  --bg-selected: rgba(176, 99, 43, 0.15);
+  --border-subtle: #e2d6bb;
+  --border-strong: #cdbf9f;
+  --text-primary: #433a2c;
+  --text-secondary: #6f6450;
+  --text-muted: #9c9078;
+  --accent: #b0632b;
+  --accent-hover: #97511f;
+  --accent-ink: #ffffff;
+  --focus-ring: rgba(176, 99, 43, 0.6);
+  --status-ok: #5f7f1a;
+  --status-warn: #a66a00;
+  --status-err: #c0392b;
+  --selection: rgba(176, 99, 43, 0.2);
+  --search-match: rgba(229, 192, 123, 0.4);
+  --syn-keyword: #859900;
+  --syn-control: #cb4b16;
+  --syn-string: #2aa198;
+  --syn-number: #d33682;
+  --syn-comment: #93a1a1;
+  --syn-function: #268bd2;
+  --syn-type: #b58900;
+  --syn-operator: #657b83;
+  --syn-variable: #433a2c;
+  --syn-property: #cb4b16;
+  --syn-tag: #dc322f;
+  --syn-constant: #6c71c4;
+  --syn-invalid: #c0392b;
+}
+
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+
+  --editor-font-size: 14px;
+  --sidebar-w: 248px;
+  --terminal-h: 240px;
+
+  /* 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+
+  --h-titlebar: 38px;
+  --w-activitybar: 44px;
+  --h-tabbar: 35px;
+  --h-breadcrumb: 24px;
+  --h-termbar: 34px;
+  --h-statusbar: 24px;
+  --h-row: 24px;
+  --titlebar-inset: 0px; /* macOS traffic lights, set on html.is-mac */
+
+  --z-splitter: 20;
+  --z-overlay: 600;
+  --z-menu: 700;
+  --z-modal: 800;
+  --z-toast: 1000;
+}
+
+html.is-mac {
+  --titlebar-inset: 72px;
+}
