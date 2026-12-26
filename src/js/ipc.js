@@ -47,6 +47,8 @@ export const ipc = {
   /** Allow a file picked via OS dialog outside the workspace. @returns {Promise<{path: string}>} */
   registerSingleFile: (path) => call('register_single_file', { path }),
   sampleWorkspace: () => call('sample_workspace'),
+  projectsList: () => call('projects_list'),
+  projectCreate: (name) => call('project_create', { name }),
   closeWorkspace: () => call('close_workspace'),
   openNewWindow: (folder = null) => call('open_new_window', { folder }),
   startupFolder: () => call('startup_folder'),

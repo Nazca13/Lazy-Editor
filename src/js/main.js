@@ -16,6 +16,7 @@ import { initRuntimeUi, openRuntimeManager } from './runtime-ui.js';
 import { openSettings, applyDocumentSettings, updateSettings, setTheme, THEMES } from './settings-ui.js';
 import { registerCommands, openCommandPalette } from './command-palette.js';
 import { openPicker } from './search-panel.js';
+import { promptDialog } from './dialog.js';
 import { toggleDrawer, attachGhostResize } from './motion.js';
 import { showError, showToast } from './toast.js';
 import { hydrateIcons, ICONS } from '../assets/icons.js';
@@ -38,8 +39,8 @@ let sidebarView = 'explorer';
 // ---------- Workspace ----------
 
 async function openFolder(path, { restoring = false } = {}) {
-  // Android's folder picker yields content:// URIs, so phones work in the app's own Projects folder.
-  if (!path && IS_ANDROID) return openSample();
+  // Android's folder picker yields content:// URIs, so phones pick from the app's own Projects folder.
+  if (!path && IS_ANDROID) return openProjectPicker();
   if (!path) {
     try {
       path = await openDialog({ directory: true, multiple: false, title: 'Pilih folder proyek' });
@@ -66,6 +67,43 @@ async function openFolder(path, { restoring = false } = {}) {
     if (!restoring) showError(err);
     return false;
   }
+}
+
+/** Android "Open Folder": existing projects + "New project…"; never creates sample files. */
+async function openProjectPicker() {
+  let projects;
+  try {
+    projects = await ipc.projectsList();
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+  const current = store.get('workspace')?.rootPath;
+  return new Promise((resolve) => {
+    openPicker({
+      placeholder: projects.length ? 'Pilih proyek atau buat yang baru' : 'Belum ada proyek, buat yang baru',
+      items: () => [{ kind: 'new', name: '', path: '' }, ...projects.map((p) => ({ kind: 'project', ...p }))],
+      label: (i) => (i.kind === 'new' ? 'Proyek baru' : i.name),
+      title: (i) => (i.kind === 'new' ? 'Proyek baru…' : i.name),
+      hint: (i) => (i.kind === 'new' ? 'Folder kosong' : i.path === current ? 'Sedang dibuka' : ''),
+      icon: (i) => (i.kind === 'new' ? ICONS.folderPlus : ICONS.folder),
+      onPick: async (i) => resolve(i.kind === 'new' ? await createProject() : await openFolder(i.path)),
+      onCancel: () => resolve(false),
+    });
+  });
+}
+
+async function createProject() {
+  const name = await promptDialog({ title: 'Proyek baru', label: 'Nama proyek', value: 'proyek-baru', confirmLabel: 'Buat' });
+  if (!name) return false;
+  let path;
+  try {
+    path = (await ipc.projectCreate(name)).path;
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+  return openFolder(path);
 }
 
 /** Ready-made workspace with hello.py / Hello.java / hello.js for first-time users. */
@@ -204,7 +242,7 @@ function showAppMenu() {
     desktop && { id: 'new-window', label: 'Jendela Baru', keys: `${sh}N` },
     'sep',
     desktop && { id: 'open-file', label: 'Buka File…', keys: `${sh}O` },
-    { id: 'open-folder', label: IS_ANDROID ? 'Buka Proyek' : 'Buka Folder…', keys: `${MOD}O` },
+    { id: 'open-folder', label: IS_ANDROID ? 'Buka Proyek…' : 'Buka Folder…', keys: `${MOD}O` },
     { id: 'open-recent', label: 'Buka Terakhir…', keys: 'Ctrl+R' },
     { id: 'open-sample', label: 'Buka Proyek Contoh' },
     desktop && 'sep',

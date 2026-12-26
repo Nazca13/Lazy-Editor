@@ -143,6 +143,11 @@ Membuat (sekali) folder `<app_data_dir>/Projects/Contoh` berisi `hello.py`, `Hel
 - **Args:** `{}`
 - **Response:** `{ "path": "<path kanonik>" }` → frontend memanggil `set_workspace` dengan path ini.
 
+### 2.10b `projects_list` & `project_create`
+Android **Buka Proyek…**: pemilih folder sistem Android hanya memberi URI `content://`, jadi proyek di HP tinggal di `<app_data_dir>/Projects/<nama>`. Tidak ada file contoh yang dibuat; proyek contoh hanya lewat `sample_workspace` (tombol *Coba contoh*).
+- `projects_list` — **Args:** `{}` → `[{ "name": "tugas-1", "path": "/data/.../Projects/tugas-1" }]` (folder saja, tanpa folder tersembunyi, urut nama).
+- `project_create` — **Args:** `{ "name": "tugas-1" }` → `{ "path": "..." }`, folder kosong. **Error:** `ALREADY_EXISTS`, `INVALID_INPUT` (nama tidak valid / `..`).
+
 ### 2.11 `close_workspace`
 **File > Tutup Folder**: menghapus root workspace dari path guard (file di folder itu tidak lagi bisa ditulis). Frontend menutup tab-nya lebih dulu.
 - **Args:** `{}` • **Response:** `null`

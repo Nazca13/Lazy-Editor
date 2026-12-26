@@ -207,6 +207,8 @@ pub fn run() {
             fs_ops::delete_entry,
             fs_ops::register_single_file,
             fs_ops::sample_workspace,
+            fs_ops::projects_list,
+            fs_ops::project_create,
             fs_ops::close_workspace,
             fs_ops::open_new_window,
             fs_ops::startup_folder,

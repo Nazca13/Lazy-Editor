@@ -73,7 +73,9 @@ const mock = () => {
     list_dir: ({ dirPath }) => tree[dirPath] ?? [],
     read_file: ({ path }) => ({ path, content: files[path] ?? '', size: 10, lineEnding: 'lf', warning: null }),
     write_file: ({ path, content }) => { files[path] = content; return { path, bytesWritten: content.length, modifiedMs: 1 }; },
-    sample_workspace: () => ({ path: '/ws' }),
+    sample_workspace: () => { window.__samples = (window.__samples ?? 0) + 1; return { path: '/ws' }; },
+    projects_list: () => [{ name: 'Contoh', path: '/ws' }],
+    project_create: ({ name }) => { window.__created = name; return { path: '/ws' }; },
     register_single_file: ({ path }) => ({ path, isDir: !/\.[a-z]+$/i.test(path) }),
     list_all_files: () => ({ truncated: false, files: Object.keys(files).map((p) => ({ relPath: p.slice(4), absPath: p })) }),
     search_in_workspace: ({ query }) => ({ totalMatches: 1, truncated: false, elapsedMs: 3, results: [{ absPath: '/ws/src/App.java', relPath: 'src/App.java', line: 5, column: 5, preview: `System.out.println("${query}");` }] }),
@@ -458,6 +460,22 @@ const mock = () => {
   await mp.click('.app-menu__item:has-text("Auto Save")');
   await mp.waitForFunction(() => document.getElementById('status-autosave').textContent === 'Auto Save');
   step('phone: in-app File menu (no New Window on phones), Auto Save toggle');
+
+  // Open Folder on Android = project picker; it must never seed the sample (hello.py).
+  await mp.evaluate(() => { window.__samples = 0; });
+  await mp.click('#app-menu-btn');
+  await mp.click('.app-menu__item:has-text("Buka Proyek")');
+  await mp.waitForSelector('.picker__item:has-text("Proyek baru")');
+  await mp.waitForSelector('.picker__item:has-text("Contoh")');
+  await mp.screenshot({ path: path.join(OUT, 'p6-phone-projects.png') });
+  await mp.click('.picker__item:has-text("Proyek baru")');
+  await mp.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Proyek baru")');
+  await mp.fill('.modal-scrim.is-open input', 'tugas-1');
+  await mp.click('.modal-scrim.is-open button:has-text("Buat")');
+  await mp.waitForFunction(() => window.__created === 'tugas-1');
+  await mp.waitForTimeout(200);
+  if (await mp.evaluate(() => window.__samples)) throw new Error('Open Folder on Android created the sample project');
+  step('phone: Buka Proyek lists projects + "Proyek baru…" (empty folder), no sample files created');
   await phone.close();
 
   if (errors.length) {

@@ -410,6 +410,52 @@ pub async fn sample_workspace(state: State<'_, AppState>) -> LazyResult<PathOnly
     .await
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectEntry {
+    name: String,
+    path: String,
+}
+
+/// Folders in `<app_data_dir>/Projects`: Android's "Open Folder" (its system picker
+/// only hands out content:// URIs). Nothing is created besides the empty root.
+#[tauri::command]
+pub async fn projects_list(state: State<'_, AppState>) -> LazyResult<Vec<ProjectEntry>> {
+    let root = state.data_dir.join("Projects");
+    blocking(move || list_projects(&root)).await
+}
+
+fn list_projects(root: &Path) -> LazyResult<Vec<ProjectEntry>> {
+    fs::create_dir_all(root)?;
+    let mut out = Vec::new();
+    for entry in fs::read_dir(root)? {
+        let entry = entry?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') || !entry.file_type()?.is_dir() {
+            continue;
+        }
+        out.push(ProjectEntry { path: path_str(&entry.path()), name });
+    }
+    out.sort_by_key(|p| p.name.to_lowercase());
+    Ok(out)
+}
+
+/// New empty project folder in `<app_data_dir>/Projects` (ALREADY_EXISTS if taken).
+#[tauri::command]
+pub async fn project_create(state: State<'_, AppState>, name: String) -> LazyResult<PathOnly> {
+    let root = state.data_dir.join("Projects");
+    blocking(move || create_project(&root, &name)).await
+}
+
+fn create_project(root: &Path, name: &str) -> LazyResult<PathOnly> {
+    let name = name.trim();
+    path_guard::validate_name(name)?;
+    fs::create_dir_all(root)?;
+    let dir = root.join(name);
+    fs::create_dir(&dir)?;
+    Ok(PathOnly { path: path_str(&path_guard::canonicalize(&dir)?) })
+}
+
 fn seed_samples(dir: &Path) -> LazyResult<()> {
     fs::create_dir_all(dir)?;
     for (name, body) in SAMPLES {
@@ -444,6 +490,24 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         path_guard::canonicalize(&dir).unwrap()
+    }
+
+    #[test]
+    fn projects_are_listed_and_created_without_sample_files() {
+        let root = temp_dir("projects").join("Projects");
+        assert!(list_projects(&root).unwrap().is_empty(), "listing must not seed anything");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        let made = create_project(&root, "  tugas-1 ").unwrap();
+        assert!(Path::new(&made.path).is_dir());
+        assert_eq!(fs::read_dir(&made.path).unwrap().count(), 0, "a new project starts empty");
+        fs::create_dir(root.join(".hidden")).unwrap();
+        fs::write(root.join("notes.txt"), "x").unwrap();
+        create_project(&root, "Alpha").unwrap();
+        let names: Vec<_> = list_projects(&root).unwrap().into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["Alpha", "tugas-1"]);
+        assert!(matches!(create_project(&root, "Alpha"), Err(LazyError::AlreadyExists(_))));
+        assert!(create_project(&root, "../escape").is_err());
+        assert!(create_project(&root, "").is_err());
     }
 
     #[test]
