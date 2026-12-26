@@ -15,6 +15,10 @@ on:
       tag:
         description: Existing tag to (re)build, e.g. v0.1.0
         required: true
+      android_only:
+        description: Only (re)build the Android APK (desktop installers already attached)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -62,6 +66,7 @@ jobs:
 
   desktop:
     needs: create-release
+    if: ${{ !inputs.android_only }}
     strategy:
       fail-fast: false
       matrix:
@@ -185,10 +190,11 @@ jobs:
             echo "password=$ANDROID_KEY_PASSWORD"
           } > src-tauri/gen/android/keystore.properties
       - name: Build APK
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           set -o pipefail
+          # Set from the shell: the env expression context only sees workflow-level env (was empty).
+          export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          ls "$NDK_HOME/source.properties"
           if ! npx tauri android build --apk 2>&1 | tee build.log; then
             # Job logs need a GitHub login; annotations are public, so surface the error there.
             grep -iE "error|what went wrong|failed|exception" build.log | sed 's/\x1b\[[0-9;]*m//g' | tail -n 25 \
@@ -226,6 +232,7 @@ jobs:
     # Desktop installers go live without waiting for Android; the APK job uploads to
     # the same release (published or not) whenever it succeeds.
     needs: [create-release, desktop]
+    if: ${{ !inputs.android_only }}
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release (download links go live)
