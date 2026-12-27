@@ -2,6 +2,7 @@
 // package.json at build time (vite `define`), so every surface shows the same one.
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ipc } from './ipc.js';
+import * as store from './store.js';
 import { openModal } from './dialog.js';
 import { showError, showToast } from './toast.js';
 import logoUrl from '../assets/logo.png';
@@ -39,11 +40,14 @@ export async function checkForUpdates({ quiet = false } = {}) {
     if (!quiet) showError(err);
     return null;
   }
+  // Kept in the store: the menu button dot, menu entry and version badges show it
+  // until the user updates (a toast alone is easy to miss).
+  store.set('update', info.newer ? info : null);
   if (info.newer) {
-    showToast(`LazyEditor ${info.latest} tersedia (kamu memakai ${info.current}). Klik untuk membuka halaman download.`, {
+    showToast(`LazyEditor ${info.latest} tersedia (kamu memakai ${info.current}). Ketuk untuk download.`, {
       type: 'ok',
       onClick: () => openLink(info.url),
-      duration: 12000,
+      duration: 15000,
     });
   } else if (!quiet) {
     showToast(`LazyEditor ${info.current} sudah versi terbaru.`, { type: 'ok' });
@@ -96,7 +100,16 @@ export function openAbout() {
     a.addEventListener('click', () => openLink(url));
     links.append(a);
   }
-  body.append(logo, name, version, tagline, facts, links);
+  body.append(logo, name, version, tagline);
+  const available = store.get('update');
+  if (available) {
+    const notice = document.createElement('button');
+    notice.className = 'btn btn--primary btn--block btn-motion about__update';
+    notice.textContent = `Download versi ${available.latest}`;
+    notice.addEventListener('click', () => openLink(available.url));
+    body.append(notice);
+  }
+  body.append(facts, links);
 
   const footer = document.createElement('div');
   footer.className = 'modal__footer';

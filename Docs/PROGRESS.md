@@ -167,6 +167,12 @@
 - [~] Di emulator memuat Python 75–176 dtk (tanpa GPU); perlu diukur di HP asli.
 - [x] **Java 21 di HP**: ECJ 3.38 + D8 dibundel (±7 MB), dijalankan `dalvikvm` ART sebagai proses anak. Diuji di emulator: `Hello.java` (Scanner) → "Halo, Dewi!". Temuan: ECJ 3.40+ butuh `Runtime.version()` (tidak ada di ART) → 3.38; `javax.lang.model.SourceVersion` → enum sendiri; stub bootstrap lambda/concat/record → D8 desugar; dex harus read-only (Android 14); `dalvikvm` ada di APEX ART. Emulator 1 vCPU: 45 dtk per Run (berebut dengan WebView); lewat `run-as`: kompilasi 0,8 dtk + D8 1,7 dtk + start 0,4 dtk.
 
+### 2026-12-27 (lanjutan) — v0.2.0 terbit, persiapan v0.2.1 (agent: Claude Code)
+- [x] v0.2.0 terbit: Windows 2,9 MB, macOS 8,2 MB, Linux 4,3 MB, APK universal 42,8 MB (4 ABI ±34 MB + Java 7,3 MB). Semua link README 206.
+- [x] Kunci rilis Android dibuat di `~/lazyeditor-android-key/` (di luar repo); pemilik mengisi secret `ANDROID_KEY_*`.
+- [x] Release: APK per ABI (`--split-per-abi`, arm64/armv7/x86_64; `LazyEditor-android.apk` = arm64).
+- [x] Notifikasi update: cek otomatis di Android + penanda menetap (☰, menu, lencana, Tentang). E2E ✅ 41 langkah.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|

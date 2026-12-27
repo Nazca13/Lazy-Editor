@@ -23,7 +23,7 @@ import { hydrateIcons, ICONS } from '../assets/icons.js';
 import { fileIconSvg } from '../assets/file-icons.js';
 import { initMobile, IS_ANDROID, isPhoneLayout } from './mobile.js';
 import { openAppMenu } from './menu.js';
-import { APP_VERSION, openAbout, checkForUpdates } from './about.js';
+import { APP_VERSION, openAbout, checkForUpdates, openLink } from './about.js';
 import { initProblems } from './problems.js';
 import * as output from './output.js';
 import * as runConsole from './run-console.js';
@@ -263,8 +263,11 @@ function showAppMenu() {
   const desktop = !IS_ANDROID;
   const hasWs = Boolean(store.get('workspace'));
   const hasTab = Boolean(store.get('activePath'));
+  const update = store.get('update');
   /** @type {any[]} */
   const items = [
+    update && { id: 'open-update', label: `Update ${update.latest} tersedia: download` },
+    update && 'sep',
     { id: 'new-untitled', label: 'File Teks Baru', keys: `${MOD}N` },
     { id: 'new-file', label: 'File Baru di Folder…', keys: `${alt}N`, disabled: !hasWs },
     desktop && { id: 'new-window', label: 'Jendela Baru', keys: `${sh}N` },
@@ -549,7 +552,7 @@ async function hydrate() {
   hydrated = true;
   initRuntimeUi().catch(showError);
   // Quiet startup check: a toast only when a newer release exists.
-  if (!IS_ANDROID) setTimeout(() => checkForUpdates({ quiet: true }), 8000);
+  setTimeout(() => checkForUpdates({ quiet: true }), 8000);
 }
 
 // ---------- Quit / close ----------
@@ -580,6 +583,10 @@ const actions = {
   'app-menu': showAppMenu,
   about: openAbout,
   'check-update': () => checkForUpdates(),
+  'open-update': () => {
+    const update = store.get('update');
+    if (update) openLink(update.url);
+  },
   'toggle-autosave': () => toggleAutoSave(),
   'show-problems': () => terminal.showPanelView('problems'),
   'clear-output': () => output.clearOutput(),
@@ -778,6 +785,14 @@ function init() {
     if (item) openFolder(item.dataset.recentPath);
   });
   $('status-version').textContent = `v${APP_VERSION}`;
+  store.subscribe('update', (info) => {
+    const label = info ? `v${APP_VERSION} → ${info.latest}` : `v${APP_VERSION}`;
+    for (const id of ['status-version', 'welcome-version']) {
+      $(id).textContent = label;
+      $(id).classList.toggle('has-update', Boolean(info));
+    }
+    $('app-menu-btn').classList.toggle('has-update', Boolean(info));
+  });
   renderWelcomeKeys();
   tabs.initTabs();
   tree.initFileTree();

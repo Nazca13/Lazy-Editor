@@ -45,7 +45,7 @@ jobs:
             | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` |
             | macOS 12+ (Intel & Apple Silicon) | `LazyEditor-macos-universal.dmg` |
             | Linux (Ubuntu/Debian) | `LazyEditor-linux-amd64.deb` atau `LazyEditor-linux-x86_64.AppImage` |
-            | Android 7+ | `LazyEditor-android.apk` |
+            | Android 7+ | `LazyEditor-android.apk` (HP lama 32-bit: `LazyEditor-android-armv7.apk`) |
 
             Cara pasang dan perubahan lengkap: lihat README dan CHANGELOG.
         run: |
@@ -196,7 +196,8 @@ jobs:
           # Set from the shell: the env expression context only sees workflow-level env (was empty).
           export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           ls "$NDK_HOME/source.properties"
-          if ! npx tauri android build --apk 2>&1 | tee build.log; then
+          # One APK per CPU type (arm64 ≈ 17 MB instead of a 43 MB universal APK).
+          if ! npx tauri android build --apk --split-per-abi --target aarch64 --target armv7 --target x86_64 2>&1 | tee build.log; then
             # Job logs need a GitHub login; annotations are public, so surface the error there.
             grep -iE "error|what went wrong|failed|exception" build.log | sed 's/\x1b\[[0-9;]*m//g' | tail -n 25 \
               | awk 'BEGIN { ORS = "%0A" } { gsub("%", "%25"); print }' | sed 's/^/::error title=Build APK (errors)::/'
@@ -214,10 +215,25 @@ jobs:
           RELEASE_ID: ${{ needs.create-release.outputs.id }}
         run: |
           set -euo pipefail
-          apk=$(ls src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk | head -1)
-          cp "$apk" LazyEditor-android.apk
-          cp "$apk" "LazyEditor_${TAG#v}_android.apk"
-          for f in LazyEditor-android.apk "LazyEditor_${TAG#v}_android.apk"; do
+          out=src-tauri/gen/android/app/build/outputs/apk
+          pick() { # gradle flavor (arm64 | arm | x86_64) → its release APK
+            local f
+            f=$(find "$out" -path '*release*' -name "app-$1-release*.apk" | head -1)
+            if [ -z "$f" ]; then
+              echo "::error title=APK not found::no $1 release APK in $(find "$out" -name '*.apk' | tr '\n' ' ')"
+              exit 1
+            fi
+            echo "$f"
+          }
+          v=${TAG#v}
+          # LazyEditor-android.apk (README link) = arm64, which nearly every phone since 2017 uses.
+          cp "$(pick arm64)" LazyEditor-android.apk
+          cp "$(pick arm)" LazyEditor-android-armv7.apk
+          cp "$(pick x86_64)" LazyEditor-android-x86_64.apk
+          cp LazyEditor-android.apk "LazyEditor_${v}_android-arm64.apk"
+          cp LazyEditor-android-armv7.apk "LazyEditor_${v}_android-armv7.apk"
+          ls -la LazyEditor*.apk
+          for f in LazyEditor*.apk; do
             old=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq ".[] | select(.name == \"$f\") | .id")
             if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
             curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \

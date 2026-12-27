@@ -2,6 +2,15 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] — 2026-12-27
+
+### Changed
+- **APK Android per jenis CPU:** `LazyEditor-android.apk` kini khusus arm64 (hampir semua HP sejak 2017), ±17 MB, bukan APK universal 43 MB. HP lama 32-bit: `LazyEditor-android-armv7.apk`; emulator: `-x86_64.apk`.
+- APK rilis ditandatangani kunci tetap (secret `ANDROID_KEY_*`), jadi versi berikutnya bisa dipasang menimpa (Update) tanpa uninstall.
+
+### Fixed
+- **Notifikasi pembaruan:** cek otomatis kini juga jalan di Android, dan versi baru tetap ditandai (titik di tombol ☰, item "Update x tersedia" di menu, lencana versi, tombol Download di Tentang) sampai kamu update. Sebelumnya hanya toast 12 detik di desktop.
+
 ## [0.2.0] — 2026-12-27
 
 ### Added

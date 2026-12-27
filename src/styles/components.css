@@ -2290,6 +2290,33 @@ html.is-mac #app-menu-btn {
   color: var(--text-muted);
 }
 
+.statusbar__version.has-update,
+.welcome__version.has-update {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* A newer release exists: a dot on the ☰ menu button until the user updates. */
+#app-menu-btn.has-update {
+  position: relative;
+}
+
+#app-menu-btn.has-update::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-chrome);
+}
+
+.about__update {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
 .about {
   text-align: center;
 }

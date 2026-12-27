@@ -32,6 +32,8 @@ const state = {
   installedRuntimes: [],
   activePath: null,
   running: false,
+  /** Newer GitHub release ({current, latest, newer, url}) or null. */
+  update: null,
 };
 
 /** @type {Map<string, Set<Function>>} */

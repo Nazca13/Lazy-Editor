@@ -162,7 +162,7 @@ Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan 
 - **Args:** `{ "checked": true }` • **Response:** `null`
 
 ### 2.14 `app_check_update`
-**Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub.
+**Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka, desktop & Android): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub. Hasil `newer: true` disimpan di store `update`: titik di tombol ☰, item menu "Update x tersedia", lencana versi, dan tombol Download di Tentang.
 - **Args:** `{}`
 - **Response:** `{ "current": "0.1.0", "latest": "0.2.0", "newer": true, "url": "https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0" }`
 - **Error:** `NETWORK_ERROR` (offline, belum ada rilis, atau GitHub menolak).

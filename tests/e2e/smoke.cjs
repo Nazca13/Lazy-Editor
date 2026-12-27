@@ -427,7 +427,8 @@ const mock = () => {
   // Version is visible and About / Check for Updates work
   const statusVersion = await page.textContent('#status-version');
   const pkgVersion = require('../../package.json').version;
-  if (statusVersion !== `v${pkgVersion}`) throw new Error(`status bar version ${statusVersion} != v${pkgVersion}`);
+  // The quiet startup check (mock: a newer release) may already have appended "→ x.y.z".
+  if (!statusVersion.startsWith(`v${pkgVersion}`)) throw new Error(`status bar version ${statusVersion} != v${pkgVersion}`);
   await page.click('#status-version');
   await page.waitForSelector(`.modal-scrim.is-open .about__version:has-text("Versi ${pkgVersion}")`);
   await shot('13-about');
@@ -436,7 +437,14 @@ const mock = () => {
   await page.click('.toast-item:has-text("0.2.0 tersedia")');
   await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
   await page.keyboard.press('Escape');
-  step(`version v${pkgVersion} in status bar + About; update check toast opens the release page`);
+  // The update stays visible after the toast: dot on ☰, version badge, menu entry.
+  await page.waitForSelector('#app-menu-btn.has-update', { state: 'attached' });
+  if (!(await page.textContent('#status-version')).includes('→ 0.2.0')) throw new Error('status bar does not show the update');
+  await page.evaluate(() => { window.__opened = ''; });
+  await page.click('#status-version');
+  await page.click('.modal-scrim.is-open .about__update');
+  await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
+  step(`version v${pkgVersion} in status bar + About; update check toast, status bar badge and About button open the release page`);
 
   await menu('close-folder');
   await page.waitForFunction(() => !document.getElementById('tree-empty').classList.contains('is-hidden') && !document.querySelector('.file-tree__row'));
@@ -626,6 +634,12 @@ const mock = () => {
   await mp.screenshot({ path: path.join(OUT, 'p7-phone-runtimes.png') });
   await mp.keyboard.press('Escape');
   step('phone: Runtime Manager shows Python installed (WebAssembly), Java and JavaScript built in');
+  await mp.waitForSelector('#app-menu-btn.has-update', { timeout: 15000 }); // quiet startup check runs on Android too
+  await mp.evaluate(() => { window.__opened = ''; });
+  await mp.click('#app-menu-btn');
+  await mp.click('.app-menu__item:has-text("Update 0.2.0 tersedia")');
+  await mp.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
+  step('phone: startup update check marks ☰ and its menu entry opens the download page');
   await phone.close();
 
   if (errors.length) {
