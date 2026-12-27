@@ -11,7 +11,7 @@ import logoUrl from '../assets/logo.png';
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
 const REPO = 'https://github.com/Nazca13/Lazy-Editor';
 
-function platformName() {
+export function platformName() {
   const ua = navigator.userAgent;
   if (/Android/i.test(ua)) return 'Android';
   if (/Mac/i.test(ua)) return 'macOS';

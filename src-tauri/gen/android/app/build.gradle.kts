@@ -91,9 +91,10 @@ rust {
 
 // Java on Android: ECJ + D8 + JDK stubs into src/main/assets/java (see
 // src-tauri/android-java/README.md). The script returns at once when up to date.
-val javaToolchain by tasks.registering(Exec::class) {
+val sdkDir = android.sdkDirectory.absolutePath
+val javaToolchain = tasks.register<Exec>("javaToolchain") {
     commandLine("bash", rootProject.file("../../../scripts/build-java-android.sh").absolutePath)
-    environment("ANDROID_HOME", android.sdkDirectory.absolutePath)
+    environment("ANDROID_HOME", sdkDir)
     environment("JAVA_HOME", System.getProperty("java.home"))
 }
 tasks.named("preBuild") { dependsOn(javaToolchain) }

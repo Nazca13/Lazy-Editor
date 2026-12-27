@@ -26,9 +26,11 @@
   color: var(--accent-ink);
 }
 
-.btn--primary:hover:not(:disabled),
-.btn--run:hover:not(:disabled) {
-  background-color: var(--accent-hover);
+@media (hover: hover) {
+  .btn--primary:hover:not(:disabled),
+  .btn--run:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+  }
 }
 
 .btn--run {
@@ -50,17 +52,21 @@
   color: var(--text-primary);
 }
 
-.btn--outline:hover:not(:disabled) {
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .btn--outline:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+  }
 }
 
 .btn--ghost {
   color: var(--text-secondary);
 }
 
-.btn--ghost:hover:not(:disabled) {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .btn--ghost:hover:not(:disabled) {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 .btn--danger {
@@ -68,10 +74,12 @@
   border-color: var(--border-strong);
 }
 
-.btn--danger:hover:not(:disabled) {
-  background-color: var(--status-err);
-  border-color: var(--status-err);
-  color: #ffffff;
+@media (hover: hover) {
+  .btn--danger:hover:not(:disabled) {
+    background-color: var(--status-err);
+    border-color: var(--status-err);
+    color: #ffffff;
+  }
 }
 
 .btn--small {
@@ -102,9 +110,11 @@
     color var(--dur-instant) linear;
 }
 
-.icon-btn:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .icon-btn:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 .icon-btn--sm {
@@ -121,9 +131,11 @@
   color: var(--accent);
 }
 
-.link-btn:hover {
-  color: var(--accent-hover);
-  text-decoration: underline;
+@media (hover: hover) {
+  .link-btn:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+  }
 }
 
 .toggle {
@@ -136,9 +148,11 @@
   color: var(--text-muted);
 }
 
-.toggle:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .toggle:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 .toggle[aria-pressed="true"] {
@@ -167,6 +181,9 @@
 
 /* ---------- Titlebar ---------- */
 .titlebar__title {
+  /* Fills what is left of the left column but never widens it. */
+  flex: 1 1 0;
+  width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -193,9 +210,11 @@
     color var(--dur-instant) linear;
 }
 
-.command-center:hover {
-  border-color: var(--border-strong);
-  color: var(--text-secondary);
+@media (hover: hover) {
+  .command-center:hover {
+    border-color: var(--border-strong);
+    color: var(--text-secondary);
+  }
 }
 
 .command-center__label {
@@ -228,9 +247,11 @@
     color var(--dur-instant) linear;
 }
 
-.activitybar__btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .activitybar__btn:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-hover);
+  }
 }
 
 .activitybar__btn.is-active {
@@ -348,9 +369,11 @@
   transition: opacity var(--dur-fast) linear;
 }
 
-.panel-sidebar:hover .sidebar__actions,
-.sidebar__actions:focus-within {
-  opacity: 1;
+@media (hover: hover) {
+  .panel-sidebar:hover .sidebar__actions,
+  .sidebar__actions:focus-within {
+    opacity: 1;
+  }
 }
 
 .sidebar__empty {
@@ -381,6 +404,24 @@
   padding: 2px 0 var(--space-6);
 }
 
+.file-tree__empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) calc(var(--space-4) + var(--depth, 0) * 14px);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.file-tree__empty-action {
+  font-size: 12px;
+}
+
+.is-touch .file-tree__empty-action {
+  min-height: 32px;
+}
+
 .file-tree__row {
   display: flex;
   align-items: center;
@@ -394,8 +435,10 @@
   border: 1px solid transparent;
 }
 
-.file-tree__row:hover {
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .file-tree__row:hover {
+    background-color: var(--bg-hover);
+  }
 }
 
 .file-tree__row.is-active {
@@ -502,9 +545,11 @@
   overflow: hidden;
 }
 
-.search-results__hit:hover {
-  background-color: var(--bg-hover);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .search-results__hit:hover {
+    background-color: var(--bg-hover);
+    color: var(--text-primary);
+  }
 }
 
 .search-results__line {
@@ -557,8 +602,10 @@
     color var(--dur-instant) linear;
 }
 
-.tab:hover {
-  color: var(--text-primary);
+@media (hover: hover) {
+  .tab:hover {
+    color: var(--text-primary);
+  }
 }
 
 .tab.is-active {
@@ -609,9 +656,11 @@
     background-color var(--dur-instant) linear;
 }
 
-.tab.is-active .tab__close,
-.tab:hover .tab__close {
-  opacity: 1;
+@media (hover: hover) {
+  .tab.is-active .tab__close,
+  .tab:hover .tab__close {
+    opacity: 1;
+  }
 }
 
 .tab.is-dirty .tab__dirty {
@@ -622,17 +671,23 @@
   opacity: 0;
 }
 
-.tab.is-dirty:hover .tab__dirty {
-  opacity: 0;
+@media (hover: hover) {
+  .tab.is-dirty:hover .tab__dirty {
+    opacity: 0;
+  }
 }
 
-.tab.is-dirty:hover .tab__close {
-  opacity: 1;
+@media (hover: hover) {
+  .tab.is-dirty:hover .tab__close {
+    opacity: 1;
+  }
 }
 
-.tab__close:hover {
-  background-color: var(--bg-active);
-  color: var(--text-primary);
+@media (hover: hover) {
+  .tab__close:hover {
+    background-color: var(--bg-active);
+    color: var(--text-primary);
+  }
 }
 
 /* ---------- Breadcrumb ---------- */
@@ -893,8 +948,10 @@
   cursor: pointer;
 }
 
-.terminal-tab:hover {
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .terminal-tab:hover {
+    background-color: var(--bg-hover);
+  }
 }
 
 .terminal-tab.is-active {
@@ -916,8 +973,10 @@
   border-radius: var(--radius-sm);
 }
 
-.terminal-tab__close:hover {
-  background-color: var(--bg-active);
+@media (hover: hover) {
+  .terminal-tab__close:hover {
+    background-color: var(--bg-active);
+  }
 }
 
 .terminal-session {
@@ -955,9 +1014,11 @@
   border-radius: 0;
 }
 
-.statusbar__btn:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .statusbar__btn:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-hover);
+  }
 }
 
 .statusbar__item--run {
@@ -1073,8 +1134,10 @@
   white-space: nowrap;
 }
 
-.picker__item:hover {
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .picker__item:hover {
+    background-color: var(--bg-hover);
+  }
 }
 
 .picker__item.is-active {
@@ -1259,9 +1322,11 @@
   text-align: left;
 }
 
-.context-menu__item:hover {
-  background-color: var(--accent);
-  color: var(--accent-ink);
+@media (hover: hover) {
+  .context-menu__item:hover {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+  }
 }
 
 .context-menu__item--danger {
@@ -1363,8 +1428,10 @@
   transition: transform var(--dur-fast) var(--ease-out-quint);
 }
 
-.theme-card:hover .theme-card__preview {
-  transform: translate3d(0, -2px, 0);
+@media (hover: hover) {
+  .theme-card:hover .theme-card__preview {
+    transform: translate3d(0, -2px, 0);
+  }
 }
 
 .theme-card[aria-pressed="true"] .theme-card__preview {
@@ -1446,8 +1513,10 @@
   font-size: 12px;
 }
 
-.editor-host .cm-button:hover {
-  background-color: var(--bg-active);
+@media (hover: hover) {
+  .editor-host .cm-button:hover {
+    background-color: var(--bg-active);
+  }
 }
 
 .editor-host .cm-panel button[name="close"] {
@@ -1579,8 +1648,39 @@
   display: none;
 }
 
+/* Touch: no hover, so pressed rows/buttons answer immediately instead (and no grey
+   Android tap flash, see base.css). */
+.is-touch .icon-btn:active,
+.is-touch .activitybar__btn:active,
+.is-touch .file-tree__row:active,
+.is-touch .tab:active,
+.is-touch .picker__item:active,
+.is-touch .app-menu__item:active,
+.is-touch .context-menu__item:active,
+.is-touch .search-results__hit:active,
+.is-touch .problem:active,
+.is-touch .statusbar__btn:active {
+  background-color: var(--bg-active);
+}
+
+/* Keyboard hints mean nothing on a touch screen (phones and tablets). */
+.is-touch .command-center__kbd,
+.is-touch .welcome__shortcuts {
+  display: none;
+}
+
+/* Explorer actions only make sense with a folder open (keeps the header from truncating). */
+.app:not(.has-workspace) .sidebar__actions {
+  display: none;
+}
+
 /* ---------- Phones ---------- */
 @media (max-width: 760px) {
+  /* The bottom navigation opens the drawer; the title-bar toggle only takes search room. */
+  .titlebar [data-action="toggle-sidebar"] {
+    display: none;
+  }
+
   :root {
     --h-titlebar: 48px;
   }
@@ -1771,9 +1871,11 @@
   color: var(--text-secondary);
 }
 
-.panel-tab:hover {
-  color: var(--text-primary);
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .panel-tab:hover {
+    color: var(--text-primary);
+    background-color: var(--bg-hover);
+  }
 }
 
 .panel-tab.is-active {
@@ -2024,8 +2126,10 @@
   color: var(--text-primary);
 }
 
-.problem:hover {
-  background-color: var(--bg-hover);
+@media (hover: hover) {
+  .problem:hover {
+    background-color: var(--bg-hover);
+  }
 }
 
 .problem__icon {
@@ -2141,10 +2245,12 @@
   color: var(--text-muted);
 }
 
-.app-menu__item:hover .app-menu__keys,
-.app-menu__item:focus-visible .app-menu__keys {
-  color: inherit;
-  opacity: 0.8;
+@media (hover: hover) {
+  .app-menu__item:hover .app-menu__keys,
+  .app-menu__item:focus-visible .app-menu__keys {
+    color: inherit;
+    opacity: 0.8;
+  }
 }
 
 html.is-mac #app-menu-btn {
@@ -2311,6 +2417,17 @@ html.is-mac #app-menu-btn {
   border-radius: 50%;
   background-color: var(--accent);
   box-shadow: 0 0 0 2px var(--bg-chrome);
+}
+
+.settings__about-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.settings__update-status:empty {
+  display: none;
 }
 
 .about__update {

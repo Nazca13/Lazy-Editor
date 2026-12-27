@@ -172,6 +172,9 @@
 - [x] Kunci rilis Android dibuat di `~/lazyeditor-android-key/` (di luar repo); pemilik mengisi secret `ANDROID_KEY_*`.
 - [x] Release: APK per ABI (`--split-per-abi`, arm64/armv7/x86_64; `LazyEditor-android.apk` = arm64).
 - [x] Notifikasi update: cek otomatis di Android + penanda menetap (☰, menu, lencana, Tentang). E2E ✅ 41 langkah.
+- [x] Folder proyek `Penyimpanan internal › LazyEditor` (izin akses semua file via `StoragePlugin.kt`) + pindah otomatis dari folder privat. Diuji di emulator: izin → `Contoh` pindah → Proyek baru `tugas-1` → File baru `Main.java` → Run (Scanner) "Tahun depan 17".
+- [x] Folder kosong di explorer kini bertuliskan + tombol File/Folder baru (penyebab "folder baru tidak bisa dibuka").
+- [x] Pengaturan › Tentang & Pembaruan. Responsif 320 px–iPad 13" (`tests/e2e/responsive.cjs`). Sentuhan Android (tap highlight, hover nyangkut, overscroll).
 
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |

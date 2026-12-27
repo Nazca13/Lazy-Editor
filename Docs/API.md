@@ -148,6 +148,11 @@ Android **Buka Proyek…**: pemilih folder sistem Android hanya memberi URI `con
 - `projects_list` — **Args:** `{}` → `[{ "name": "tugas-1", "path": "/data/.../Projects/tugas-1" }]` (folder saja, tanpa folder tersembunyi, urut nama).
 - `project_create` — **Args:** `{ "name": "tugas-1" }` → `{ "path": "..." }`, folder kosong. **Error:** `ALREADY_EXISTS`, `INVALID_INPUT` (nama tidak valid / `..`).
 
+### 2.10c `storage_status` & `storage_request` (`storage.rs` + `StoragePlugin.kt`)
+Lokasi proyek. Android dengan izin penyimpanan: `<penyimpanan internal>/LazyEditor` (terlihat di File Manager, bertahan saat uninstall); tanpa izin / desktop: `<app_data_dir>/Projects`. Saat folder bersama bisa ditulis, proyek di folder privat dipindahkan ke sana (nama yang sudah ada tidak ditimpa). `projects_list`, `project_create`, `sample_workspace` memakai lokasi ini.
+- `storage_status` — **Args:** `{}` → `{ "shared": true, "canRequest": false, "root": "/storage/emulated/0/LazyEditor" }`
+- `storage_request` — **Args:** `{}` → sama; di Android membuka layar sistem "Akses semua file" (Android 11+) atau dialog izin (7–10). App memeriksa lagi saat kembali aktif.
+
 ### 2.11 `close_workspace`
 **File > Tutup Folder**: menghapus root workspace dari path guard (file di folder itu tidak lagi bisa ditulis). Frontend menutup tab-nya lebih dulu.
 - **Args:** `{}` • **Response:** `null`

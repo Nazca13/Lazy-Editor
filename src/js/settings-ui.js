@@ -2,6 +2,7 @@
 import { ipc } from './ipc.js';
 import * as store from './store.js';
 import { openModal } from './dialog.js';
+import { APP_VERSION, checkForUpdates, openAbout, openLink, platformName } from './about.js';
 import { showError } from './toast.js';
 
 /** Must match settings.rs THEMES and the [data-theme] blocks in tokens.css. */
@@ -221,6 +222,67 @@ function fieldRow(f, settings) {
   return row;
 }
 
+/** Version, platform and a manual update check (with its result inline). */
+function aboutSection() {
+  const el = document.createElement('section');
+  el.className = 'settings__section settings__about';
+  el.dataset.search = 'tentang about versi version pembaruan update periksa cek lisensi';
+  const h = document.createElement('h3');
+  h.className = 'settings__heading';
+  h.textContent = 'Tentang & Pembaruan';
+  const row = document.createElement('div');
+  row.className = 'setting-row';
+  row.dataset.search = el.dataset.search;
+  const text = document.createElement('div');
+  text.className = 'setting-row__text';
+  const label = document.createElement('p');
+  label.className = 'setting-row__label';
+  label.textContent = `LazyEditor ${APP_VERSION}`;
+  const help = document.createElement('p');
+  help.className = 'setting-row__help';
+  help.textContent = `${platformName()} · Lisensi MIT`;
+  const status = document.createElement('p');
+  status.className = 'setting-row__help settings__update-status';
+  text.append(label, help, status);
+  const actions = document.createElement('div');
+  actions.className = 'settings__about-actions';
+  const check = document.createElement('button');
+  check.className = 'btn btn--small btn--outline btn-motion';
+  check.textContent = 'Periksa pembaruan';
+  const about = document.createElement('button');
+  about.className = 'btn btn--small btn--ghost btn-motion';
+  about.textContent = 'Tentang';
+  about.addEventListener('click', openAbout);
+  const show = (info) => {
+    status.replaceChildren();
+    if (!info) return;
+    if (!info.newer) {
+      status.textContent = `Sudah versi terbaru (${info.current}).`;
+      return;
+    }
+    status.textContent = `Versi ${info.latest} tersedia. `;
+    const dl = document.createElement('button');
+    dl.className = 'link-btn';
+    dl.textContent = 'Download';
+    dl.addEventListener('click', () => openLink(info.url));
+    status.append(dl);
+  };
+  show(store.get('update'));
+  check.addEventListener('click', async () => {
+    check.disabled = true;
+    check.textContent = 'Memeriksa…';
+    const info = await checkForUpdates({ quiet: true });
+    check.disabled = false;
+    check.textContent = 'Periksa pembaruan';
+    if (info) show(info);
+    else status.textContent = 'Tidak bisa memeriksa sekarang (offline?). Coba lagi nanti.';
+  });
+  actions.append(check, about);
+  row.append(text, actions);
+  el.append(h, row);
+  return el;
+}
+
 export function openSettings() {
   const settings = store.get('settings');
   const body = document.createElement('div');
@@ -260,6 +322,7 @@ export function openSettings() {
     for (const f of section.fields) el.append(fieldRow(f, settings));
     body.append(el);
   }
+  body.append(aboutSection());
   const empty = document.createElement('p');
   empty.className = 'panel-empty is-hidden';
   empty.textContent = 'Tidak ada pengaturan yang cocok.';

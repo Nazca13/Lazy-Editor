@@ -18,6 +18,7 @@
     "test": "node --test \"tests/js/**/*.test.js\"",
     "tauri": "tauri",
     "test:e2e": "node tests/e2e/smoke.cjs",
+    "test:responsive": "node tests/e2e/responsive.cjs",
     "version:set": "node scripts/set-version.mjs"
   },
   "dependencies": {

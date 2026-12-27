@@ -9,6 +9,7 @@ mod runtime_mgr;
 mod search;
 mod settings;
 mod state;
+mod storage;
 mod web_runtime;
 
 use tauri::{Manager, RunEvent};
@@ -178,6 +179,10 @@ pub fn run() {
             }
         }));
     }
+    #[cfg(target_os = "android")]
+    {
+        builder = builder.plugin(storage::plugin());
+    }
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -212,6 +217,8 @@ pub fn run() {
             fs_ops::sample_workspace,
             fs_ops::projects_list,
             fs_ops::project_create,
+            storage::storage_status,
+            storage::storage_request,
             fs_ops::close_workspace,
             fs_ops::open_new_window,
             fs_ops::startup_folder,

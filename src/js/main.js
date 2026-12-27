@@ -73,25 +73,60 @@ async function openFolder(path, { restoring = false } = {}) {
 /** Android "Open Folder": existing projects + "New project…"; never creates sample files. */
 async function openProjectPicker() {
   let projects;
+  let storage;
   try {
+    // storageStatus first: with storage access it moves old private projects into LazyEditor/.
+    storage = await ipc.storageStatus();
     projects = await ipc.projectsList();
   } catch (err) {
     showError(err);
     return false;
   }
   const current = store.get('workspace')?.rootPath;
+  const where = storage.shared ? 'Penyimpanan internal › LazyEditor' : 'Tersimpan di dalam app';
+  const items = [
+    ...(storage.canRequest ? [{ kind: 'grant', name: '', path: '' }] : []),
+    { kind: 'new', name: '', path: '' },
+    ...projects.map((p) => ({ kind: 'project', ...p })),
+  ];
   return new Promise((resolve) => {
     openPicker({
-      placeholder: projects.length ? 'Pilih proyek atau buat yang baru' : 'Belum ada proyek, buat yang baru',
-      items: () => [{ kind: 'new', name: '', path: '' }, ...projects.map((p) => ({ kind: 'project', ...p }))],
-      label: (i) => (i.kind === 'new' ? 'Proyek baru' : i.name),
-      title: (i) => (i.kind === 'new' ? 'Proyek baru…' : i.name),
-      hint: (i) => (i.kind === 'new' ? 'Folder kosong' : i.path === current ? 'Sedang dibuka' : ''),
-      icon: (i) => (i.kind === 'new' ? ICONS.folderPlus : ICONS.folder),
-      onPick: async (i) => resolve(i.kind === 'new' ? await createProject() : await openFolder(i.path)),
+      placeholder: projects.length ? `Pilih proyek · ${where}` : `Belum ada proyek · ${where}`,
+      items: () => items,
+      label: (i) => (i.kind === 'grant' ? 'Tampilkan di File Manager' : i.kind === 'new' ? 'Proyek baru' : i.name),
+      title: (i) => (i.kind === 'grant' ? 'Tampilkan proyek di File Manager…' : i.kind === 'new' ? 'Proyek baru…' : i.name),
+      hint: (i) => {
+        if (i.kind === 'grant') return 'Izinkan akses penyimpanan';
+        if (i.kind === 'new') return storage.shared ? 'Folder baru di LazyEditor' : 'Folder kosong';
+        return i.path === current ? 'Sedang dibuka' : '';
+      },
+      icon: (i) => (i.kind === 'project' ? ICONS.folder : i.kind === 'new' ? ICONS.folderPlus : ICONS.files),
+      onPick: async (i) => {
+        if (i.kind === 'grant') resolve(await requestStorage());
+        else resolve(i.kind === 'new' ? await createProject() : await openFolder(i.path));
+      },
       onCancel: () => resolve(false),
     });
   });
+}
+
+/** Opens Android's "All files access" screen; back in the app, the picker reopens. */
+async function requestStorage() {
+  try {
+    const s = await ipc.storageRequest();
+    if (!s.canRequest) return openProjectPicker();
+  } catch (err) {
+    showError(err);
+    return false;
+  }
+  showToast('Aktifkan "Izinkan akses untuk mengelola semua file", lalu kembali ke LazyEditor.', { duration: 8000 });
+  const onReturn = () => {
+    if (document.visibilityState !== 'visible') return;
+    document.removeEventListener('visibilitychange', onReturn);
+    openProjectPicker();
+  };
+  document.addEventListener('visibilitychange', onReturn);
+  return false;
 }
 
 async function createProject() {
@@ -104,7 +139,10 @@ async function createProject() {
     showError(err);
     return false;
   }
-  return openFolder(path);
+  const opened = await openFolder(path);
+  // A new project is empty: show it (with its "File baru / Folder baru" hint) right away.
+  if (opened && isPhoneLayout()) showSidebarView('explorer');
+  return opened;
 }
 
 /** Ready-made workspace with hello.py / Hello.java / hello.js for first-time users. */
@@ -225,7 +263,7 @@ async function closeFolder() {
   }
   store.set('workspace', null);
   tree.clearWorkspace();
-  $('workspace-name').textContent = 'Tidak ada folder';
+  $('workspace-name').textContent = IS_ANDROID ? 'Tidak ada proyek' : 'Tidak ada folder';
   $('command-center-label').textContent = 'Cari file';
   updateBreadcrumb();
   scheduleSessionSave();
@@ -778,6 +816,9 @@ function init() {
   $('welcome-version').textContent = `v${APP_VERSION}`;
   if (IS_ANDROID) {
     $('welcome-open-label').textContent = 'Buka proyek…';
+    $('tree-empty-text').textContent = 'Belum ada proyek yang dibuka.';
+    $('workspace-name').textContent = 'Tidak ada proyek';
+    $('tree-empty-open').textContent = 'Buka proyek';
     $('welcome-tagline').textContent = 'Tulis Python, Java & JavaScript, tekan Run, langsung di HP.';
   }
   $('welcome-recent-list').addEventListener('click', (e) => {
@@ -785,6 +826,7 @@ function init() {
     if (item) openFolder(item.dataset.recentPath);
   });
   $('status-version').textContent = `v${APP_VERSION}`;
+  store.subscribe('workspace', (ws) => $('app').classList.toggle('has-workspace', Boolean(ws)));
   store.subscribe('update', (info) => {
     const label = info ? `v${APP_VERSION} → ${info.latest}` : `v${APP_VERSION}`;
     for (const id of ['status-version', 'welcome-version']) {

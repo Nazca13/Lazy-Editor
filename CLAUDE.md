@@ -8,6 +8,7 @@ npm run tauri dev          # app in dev mode (Vite on 127.0.0.1:1420)
 npm run build              # Vite → dist/ (must pass after frontend changes)
 npm test                   # node:test, tests/js/**/*.test.js (pure modules only)
 npm run test:e2e           # UI smoke test, mocked IPC (needs `npm run dev` + PLAYWRIGHT_MODULE + Chrome)
+node tests/e2e/responsive.cjs  # same setup: screenshots + overflow check from 320 px phones to 13" tablets
 cd src-tauri && cargo test # Rust unit tests (must pass after backend changes)
 cd src-tauri && cargo clippy --all-targets -- -D warnings && cargo fmt --check
 npm run tauri build        # release bundle (target ≤ 20 MB)
@@ -37,4 +38,6 @@ npm run tauri build        # release bundle (target ≤ 20 MB)
 - New Window / Duplicate Workspace spawn a separate process with env `LAZYEDITOR_OPEN_FOLDER`; only normal launches register `tauri-plugin-single-instance` (a second launch focuses `main`).
 - Android runs code in-app (`web_runtime.rs` + `web-runner.js`): Pyodide files on the `lazyrt` scheme, stdin = sync XHR to `lazyrt://…/stdin/<run>` answered by `webrun_stdin`. wry on Android drops scheme responses held > 30 s, hence the 202 re-poll. `LAZYEDITOR_WEB_RUNTIMES=1` enables this on desktop for dev.
 - Java on Android (`android_java.rs`): ECJ 3.38 + D8 from `assets/java` (built by `scripts/build-java-android.sh`, Gradle `preBuild`) run under ART `dalvikvm` as child processes. Dex files must be read-only; ECJ ≥ 3.40 needs `Runtime.version()` (missing on ART).
+- Android projects live in `<internal storage>/LazyEditor` once "All files access" is granted (`storage.rs` decides, `StoragePlugin.kt` only asks); private `<app_data_dir>/Projects` is the fallback and is migrated.
+- Hover styles are wrapped in `@media (hover: hover)`; touch gets `:active` feedback. `tests/e2e/responsive.cjs` audits 320 px → 13" tablets.
 - Target WebView floor is Safari 15 (macOS 12): avoid `color-mix()`, `:has()`, and other Safari 16+ CSS.

@@ -18,8 +18,31 @@ const parentOf = (path) => path.slice(0, Math.max(path.lastIndexOf('/'), path.la
 const rowFor = (path) => treeEl.querySelector(`.file-tree__row[data-path="${CSS.escape(path)}"]`);
 
 /** @param {import('./ipc.js').FileEntry[]} entries */
-function buildRows(entries, depth) {
+/** Shown instead of nothing in an empty folder (a new project starts empty). */
+function emptyRow(dirPath, depth) {
+  const row = document.createElement('div');
+  row.className = 'file-tree__empty';
+  row.style.setProperty('--depth', String(depth));
+  const text = document.createElement('span');
+  text.textContent = depth ? 'Folder kosong' : 'Folder ini masih kosong.';
+  row.append(text);
+  for (const [label, isDir] of [['File baru', false], ['Folder baru', true]]) {
+    const b = document.createElement('button');
+    b.className = 'link-btn file-tree__empty-action';
+    b.textContent = label;
+    b.dataset.emptyNew = isDir ? 'dir' : 'file';
+    b.dataset.dir = dirPath;
+    row.append(b);
+  }
+  return row;
+}
+
+function buildRows(entries, depth, dirPath = null) {
   const frag = document.createDocumentFragment();
+  if (!entries.length && dirPath) {
+    frag.append(emptyRow(dirPath, depth));
+    return frag;
+  }
   const animate = entries.length <= STAGGER_LIMIT;
   const active = store.get('activePath');
   for (const entry of entries) {
@@ -72,7 +95,7 @@ async function expand(row) {
     return;
   }
   const depth = Number(row.style.getPropertyValue('--depth')) + 1;
-  box.replaceChildren(buildRows(entries, depth));
+  box.replaceChildren(buildRows(entries, depth, path));
   row.classList.add('is-open');
   setFolderIcon(row, true);
   expanded.add(path);
@@ -124,7 +147,7 @@ export async function refresh() {
 }
 
 function renderRoot(entries) {
-  treeEl.replaceChildren(buildRows(entries, 0));
+  treeEl.replaceChildren(buildRows(entries, 0, store.get('workspace')?.rootPath ?? null));
   return Promise.all([...treeEl.querySelectorAll(':scope > .file-tree__row[data-dir="1"]')]
     .filter((r) => expanded.has(r.dataset.path))
     .map((r) => expand(r)));
@@ -277,6 +300,11 @@ export function initFileTree() {
   treeEl = document.getElementById('file-tree');
   // Single delegated listener set for every row (no per-row handlers).
   treeEl.addEventListener('click', (e) => {
+    const make = e.target.closest('[data-empty-new]');
+    if (make) {
+      createEntry(make.dataset.emptyNew === 'dir', make.dataset.dir);
+      return;
+    }
     const row = e.target.closest('.file-tree__row');
     if (!row) return;
     select(row);

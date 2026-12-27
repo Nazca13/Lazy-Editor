@@ -49,6 +49,8 @@ export const ipc = {
   sampleWorkspace: () => call('sample_workspace'),
   projectsList: () => call('projects_list'),
   projectCreate: (name) => call('project_create', { name }),
+  storageStatus: () => call('storage_status'),
+  storageRequest: () => call('storage_request'),
   closeWorkspace: () => call('close_workspace'),
   openNewWindow: (folder = null) => call('open_new_window', { folder }),
   startupFolder: () => call('startup_folder'),

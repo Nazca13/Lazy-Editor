@@ -19,6 +19,10 @@ body {
   -webkit-user-select: none;
   user-select: none;
   cursor: default;
+  /* Android/iOS paint a grey box on every tap; components give their own :active feedback. */
+  -webkit-tap-highlight-color: transparent;
+  /* No rubber-band bounce or pull-to-refresh glow dragging the whole app. */
+  overscroll-behavior: none;
 }
 
 button,
@@ -78,8 +82,10 @@ svg {
   background-clip: content-box;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-muted);
+@media (hover: hover) {
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-muted);
+  }
 }
 
 ::-webkit-scrollbar-track,

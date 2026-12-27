@@ -401,8 +401,9 @@ const SAMPLES: [(&str, &str); 3] = [
 /// the first time ("Try sample" only; Open Folder never seeds it).
 #[tauri::command]
 pub async fn sample_workspace(state: State<'_, AppState>) -> LazyResult<PathOnly> {
-    let dir = state.data_dir.join("Projects").join("Contoh");
+    let data_dir = state.data_dir.clone();
     blocking(move || {
+        let dir = crate::storage::projects_root(&data_dir).join("Contoh");
         seed_samples(&dir)?;
         Ok(PathOnly { path: path_str(&path_guard::canonicalize(&dir)?) })
     })
@@ -416,12 +417,12 @@ pub struct ProjectEntry {
     path: String,
 }
 
-/// Folders in `<app_data_dir>/Projects`: Android's "Open Folder" (its system picker
-/// only hands out content:// URIs). Nothing is created besides the empty root.
+/// Project folders (`storage::projects_root`: `<internal storage>/LazyEditor` on Android
+/// with storage access): Android's "Open Folder". Nothing is created besides the root.
 #[tauri::command]
 pub async fn projects_list(state: State<'_, AppState>) -> LazyResult<Vec<ProjectEntry>> {
-    let root = state.data_dir.join("Projects");
-    blocking(move || list_projects(&root)).await
+    let data_dir = state.data_dir.clone();
+    blocking(move || list_projects(&crate::storage::projects_root(&data_dir))).await
 }
 
 fn list_projects(root: &Path) -> LazyResult<Vec<ProjectEntry>> {
@@ -439,11 +440,11 @@ fn list_projects(root: &Path) -> LazyResult<Vec<ProjectEntry>> {
     Ok(out)
 }
 
-/// New empty project folder in `<app_data_dir>/Projects` (ALREADY_EXISTS if taken).
+/// New empty project folder in the projects root (ALREADY_EXISTS if taken).
 #[tauri::command]
 pub async fn project_create(state: State<'_, AppState>, name: String) -> LazyResult<PathOnly> {
-    let root = state.data_dir.join("Projects");
-    blocking(move || create_project(&root, &name)).await
+    let data_dir = state.data_dir.clone();
+    blocking(move || create_project(&crate::storage::projects_root(&data_dir), &name)).await
 }
 
 fn create_project(root: &Path, name: &str) -> LazyResult<PathOnly> {

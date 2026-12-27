@@ -17,7 +17,8 @@
 .titlebar {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 520px) minmax(0, 1fr);
+  /* Side columns never shrink below their buttons (else Run overlaps search on tablets). */
+  grid-template-columns: minmax(auto, 1fr) minmax(200px, 520px) minmax(auto, 1fr);
   align-items: center;
   gap: var(--space-3);
   padding: 0 var(--space-2) 0 calc(var(--space-2) + var(--titlebar-inset));
