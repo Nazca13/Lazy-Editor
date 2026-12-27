@@ -119,9 +119,13 @@ jobs:
               cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-setup.exe
               cp src-tauri/target/release/bundle/msi/*.msi stable/LazyEditor-windows-x64.msi
               # Offline installer: WebView2 included, for PCs where downloading it fails.
+              # Optional: a failure here must not hold back the normal installers.
               rm -f src-tauri/target/release/bundle/nsis/*-setup.exe
-              npx tauri build --bundles nsis --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"offlineInstaller","silent":true}}}}'
-              cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-offline-setup.exe ;;
+              if npx tauri build --bundles nsis --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"offlineInstaller","silent":true}}}}'; then
+                cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-offline-setup.exe
+              else
+                echo "::warning title=Offline installer::build failed; only the online installers are attached"
+              fi ;;
             Linux)
               cp src-tauri/target/release/bundle/deb/*.deb stable/LazyEditor-linux-amd64.deb
               cp src-tauri/target/release/bundle/appimage/*.AppImage stable/LazyEditor-linux-x86_64.AppImage
