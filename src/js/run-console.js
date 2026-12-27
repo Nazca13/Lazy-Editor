@@ -14,6 +14,8 @@ let inputEl;
 let chars = 0;
 /** @type {((line: string) => void) | null} */
 let onLine = null;
+/** Java: the process never says when it reads, so the row stays open the whole run. */
+let keepInput = false;
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -64,10 +66,15 @@ export function write(text, kind = 'stdout') {
   scrollToEnd();
 }
 
-/** The program waits for a line; `submit` receives it (without the newline). */
-export function requestInput(submit) {
+/**
+ * The program waits for a line; `submit` receives it (without the newline).
+ * @param {(line: string) => void} submit
+ * @param {{keep?: boolean}} [opts] keep: leave the row open after each line
+ */
+export function requestInput(submit, { keep = false } = {}) {
   onLine = submit;
-  setState('running', 'Menunggu input…');
+  keepInput = keep;
+  if (!keep) setState('running', 'Menunggu input…');
   formEl.classList.remove('is-hidden');
   inputEl.value = '';
   inputEl.focus({ preventScroll: true });
@@ -76,6 +83,7 @@ export function requestInput(submit) {
 
 function hideInput() {
   onLine = null;
+  keepInput = false;
   formEl.classList.add('is-hidden');
 }
 
@@ -124,7 +132,8 @@ export function initRunConsole() {
     if (!onLine) return;
     const line = inputEl.value;
     const submit = onLine;
-    hideInput();
+    if (keepInput) inputEl.value = '';
+    else hideInput();
     write(`${line}\n`, 'input');
     setState('running', 'Berjalan…');
     submit(line);

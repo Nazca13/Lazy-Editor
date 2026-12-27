@@ -527,9 +527,17 @@ fn web_catalog(runtimes_dir: &Path, installing: &HashSet<String>, runtimes: &mut
                 e.available = true;
             }
             "java" => {
-                e.status = "coming_soon";
-                e.available = false;
-                e.description = "Segera hadir di HP. Untuk sekarang, jalankan Java di LazyEditor laptop.".into();
+                // ECJ + D8 ship inside the APK and run on Android's own Java runtime (ART).
+                e.status = "builtin";
+                e.version = "21".into();
+                e.variant = "ecj-art".into();
+                e.archive_size_bytes = 0;
+                e.installed_size_bytes = 0;
+                e.install_path = crate::android_java::toolchain_ready(runtimes_dir)
+                    .then(|| path_str(&crate::android_java::toolchain_dir(runtimes_dir)));
+                e.binary_path = None;
+                e.description = "Java 21 (ECJ) jalan di mesin Java bawaan Android, tanpa unduhan.".into();
+                e.available = true;
             }
             _ => {}
         }

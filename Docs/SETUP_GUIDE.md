@@ -31,6 +31,7 @@ sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev 
 | Android SDK | platform terbaru (Gradle mengunduh yang kurang) | lewat Android Studio atau `cmdline-tools` |
 | Android NDK | 27 (LTS) | `sdkmanager "ndk;27.2.12479018"` |
 | JDK | 17–24 | Temurin direkomendasikan |
+| Build-tools + platform | `build-tools;36.0.0`, `platforms;android-36` | untuk Java di HP: `scripts/build-java-android.sh` (dijalankan otomatis oleh Gradle `preBuild`) men-dex ECJ + D8 ke `assets/java` |
 | Target Rust | `aarch64-linux-android` (+ `x86_64-linux-android` untuk emulator) | `rustup target add ...` |
 
 ```bash

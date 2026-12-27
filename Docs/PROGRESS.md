@@ -164,7 +164,8 @@
 - [x] Diuji di emulator Android 14: unduh Pyodide asli → `input()` dijawab setelah 45 dtk → "Halo, Budi!". Temuan & perbaikan: DNS emulator 20 dtk (timeout 45 dtk + IPv4 dulu), wry memutus respons > 30 dtk (stdin 202 + poll ulang).
 - [x] UI: welcome HP, Runtime Manager Indonesia, Stop hanya saat jalan, garis indentasi.
 - Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 59 • `npm test` ✅ 15 • `npm run build` ✅ • E2E ✅ 39 langkah (Pyodide asli di Chrome, dua kali Run Python, JS + prompt).
-- [~] Di emulator memuat Python 75–176 dtk (tanpa GPU); perlu diukur di HP asli. Java di HP belum (Segera hadir).
+- [~] Di emulator memuat Python 75–176 dtk (tanpa GPU); perlu diukur di HP asli.
+- [x] **Java 21 di HP**: ECJ 3.38 + D8 dibundel (±7 MB), dijalankan `dalvikvm` ART sebagai proses anak. Diuji di emulator: `Hello.java` (Scanner) → "Halo, Dewi!". Temuan: ECJ 3.40+ butuh `Runtime.version()` (tidak ada di ART) → 3.38; `javax.lang.model.SourceVersion` → enum sendiri; stub bootstrap lambda/concat/record → D8 desugar; dex harus read-only (Android 14); `dalvikvm` ada di APEX ART. Emulator 1 vCPU: 45 dtk per Run (berebut dengan WebView); lewat `run-as`: kompilasi 0,8 dtk + D8 1,7 dtk + start 0,4 dtk.
 
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
@@ -184,3 +185,4 @@
 | 2026-12-26 | Cek pembaruan lewat GitHub Releases API + link download (tanpa auto-updater) | Tanpa server/kunci tanda tangan updater; plugin opener jauh lebih kecil |
 | 2026-12-26 | Single-instance hanya untuk peluncuran biasa | Jendela Baru sengaja proses terpisah (scope/terminal per jendela) |
 | 2026-12-27 | Runtime Android di dalam app (Pyodide/WebView), bukan Termux/bundel | Android 10+ melarang eksekusi biner unduhan; APK tetap ±10 MB |
+| 2026-12-27 | Java di HP: ECJ + D8 dibundel, dijalankan `dalvikvm` sebagai proses anak | Java asli & offline; Stop/System.exit aman; tanpa plugin native besar |

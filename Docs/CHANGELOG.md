@@ -5,6 +5,7 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 ## [0.2.0] — 2026-12-27
 
 ### Added
+- **Java 21 di HP** (bawaan, tanpa unduhan): ECJ mengompilasi, D8 mengubah ke DEX, lalu mesin Java Android (ART) menjalankannya sebagai proses terpisah (Stop membunuhnya; `System.exit` aman). `Scanner` lewat kolom input panel Run, error kompilasi masuk Problems, record/var/lambda/stream/switch expression didukung. APK bertambah ±7 MB.
 - **Run Python & JavaScript langsung di HP.** Python 3.14 lewat Pyodide (WebAssembly): tombol Pasang mengunduh ±13,5 MB sekali (SHA-256), setelah itu offline. JavaScript bawaan tanpa unduhan (termasuk `prompt()` dan `require("readline")` untuk contoh). `input()` ditanyakan lewat kolom di panel **Run** baru (status, durasi, exit code, warna stderr); traceback hanya baris pengguna dan masuk ke Problems; `import` antar-file proyek jalan; Python dipanaskan di latar saat file `.py` dibuka.
 - Welcome HP: tombol besar untuk jari, **Terakhir dibuka**, label "Buka proyek…". Runtime Manager berbahasa Indonesia (Terpasang, Bawaan, Segera hadir).
 - Editor: garis indentasi (membantu membaca blok Python).

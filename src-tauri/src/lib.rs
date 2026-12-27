@@ -1,3 +1,4 @@
+mod android_java;
 mod error;
 mod fs_ops;
 mod path_guard;
@@ -218,6 +219,9 @@ pub fn run() {
             runtime_mgr::app_check_update,
             web_runtime::webrun_stdin,
             web_runtime::webrun_end,
+            android_java::java_run,
+            android_java::java_stdin,
+            android_java::java_stop,
             search::search_in_workspace,
             pty::pty_spawn,
             pty::pty_write,

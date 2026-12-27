@@ -1,13 +1,14 @@
 // In-app Run (Android 10+ forbids executing downloaded binaries): Python on Pyodide
-// and JavaScript in module workers, output in the Run panel. Runtime files and the
-// blocking input() endpoint are served by Rust on the `lazyrt` scheme.
+// and JavaScript in module workers; runtime files and the blocking input() endpoint
+// are served by Rust on the `lazyrt` scheme. Java is compiled and run by Rust
+// (android_java.rs: ECJ + D8 under dalvikvm). All output goes to the Run panel.
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { ipc } from './ipc.js';
 import * as editor from './editor.js';
 import * as store from './store.js';
 import * as runConsole from './run-console.js';
 
-const LANG = { py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript' };
+const LANG = { py: 'python', js: 'javascript', mjs: 'javascript', cjs: 'javascript', java: 'java' };
 const MAX_PROJECT_FILES = 300;
 const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
 
@@ -16,7 +17,7 @@ export const languageOf = (path) => LANG[path.split('.').pop()?.toLowerCase() ??
 
 /** Python stays loaded between runs (start-up takes seconds on a phone). */
 let pyWorker = null;
-/** @type {{id: string, worker: Worker, lang: string, started: number, stderr: string, done: (code: number|null, stderr: string) => void} | null} */
+/** @type {{id: string|null, worker: Worker|null, lang: string, started: number, stderr: string, done: (code: number|null, stderr: string) => void} | null} */
 let current = null;
 
 const schemeBase = () => convertFileSrc('', 'lazyrt');
@@ -61,7 +62,7 @@ function finish(code) {
   const run = current;
   if (!run) return;
   current = null;
-  ipc.webrunEnd(run.id).catch((err) => console.error('[run] stdin cleanup', err)); // nothing waits on it
+  if (run.worker) ipc.webrunEnd(run.id).catch((err) => console.error('[run] stdin cleanup', err)); // nothing waits on it
   runConsole.end(code, (performance.now() - run.started) / 1000);
   run.done(code, run.stderr);
 }
@@ -112,6 +113,7 @@ export async function runFile(path, { done }) {
   const name = path.split(/[\\/]/).pop();
   const root = store.get('workspace')?.rootPath ?? '';
   runConsole.begin(name);
+  if (lang === 'java') return runJava(path, done);
   const code = await contentOf(path);
   const id = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
   const base = schemeBase();
@@ -144,14 +146,58 @@ export async function runFile(path, { done }) {
   worker.postMessage(message);
 }
 
+/** Java: Rust compiles (ECJ), dexes (D8) and runs it; events arrive on a Channel. */
+async function runJava(path, done) {
+  const run = { id: null, worker: null, lang: 'java', started: performance.now(), stderr: '', done };
+  current = run;
+  const send = (line) => {
+    if (!run.id) return;
+    ipc.javaStdin(run.id, line).catch((err) => runConsole.write(`${err?.message ?? err}\n`, 'stderr'));
+  };
+  const onEvent = (ev) => {
+    if (current !== run) return;
+    switch (ev.type) {
+      case 'status':
+        runConsole.status(ev.text);
+        break;
+      case 'started':
+        runConsole.running();
+        runConsole.requestInput(send, { keep: true });
+        break;
+      case 'stdout':
+        runConsole.write(ev.text, 'stdout');
+        break;
+      case 'stderr':
+        run.stderr += ev.text;
+        runConsole.write(ev.text, 'stderr');
+        break;
+      case 'exit':
+        finish(ev.code);
+        break;
+      default:
+        break;
+    }
+  };
+  try {
+    run.id = await ipc.javaRun(path, onEvent);
+  } catch (err) {
+    current = null;
+    throw err;
+  }
+}
+
 export const isRunning = () => current !== null;
 
 /** Stop: the worker is killed (Python reloads on the next run). */
 export function stop() {
   const run = current;
   if (!run) return;
-  run.worker.terminate();
-  if (run.worker === pyWorker) pyWorker = null;
+  if (run.lang === 'java') {
+    if (run.id) ipc.javaStop(run.id).catch((err) => console.error('[run] java stop', err)); // the panel already shows "Dihentikan"
+  } else {
+    run.worker.terminate();
+    if (run.worker === pyWorker) pyWorker = null;
+  }
   finish(null);
 }
 

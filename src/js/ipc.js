@@ -59,6 +59,15 @@ export const ipc = {
   webrunStdin: (runId, line) => call('webrun_stdin', { runId, line }),
   webrunEnd: (runId) => call('webrun_end', { runId }),
 
+  // ---- android_java.rs (Java on Android: ECJ + D8 under dalvikvm) ----
+  javaRun: (path, onMessage) => {
+    const onEvent = new Channel();
+    onEvent.onmessage = onMessage;
+    return call('java_run', { path, onEvent });
+  },
+  javaStdin: (runId, line) => call('java_stdin', { runId, line }),
+  javaStop: (runId) => call('java_stop', { runId }),
+
   // ---- search.rs ----
   searchInWorkspace: (query, caseSensitive, useRegex, maxResults = 200) =>
     call('search_in_workspace', { query, caseSensitive, useRegex, maxResults }),

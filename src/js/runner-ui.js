@@ -218,7 +218,7 @@ async function runInApp() {
     if (!lang) {
       await choose({
         title: 'Belum bisa di-Run di HP',
-        message: `${path.split(/[\\/]/).pop()}: di HP, Run sudah bisa untuk Python (.py) dan JavaScript (.js). Java dan bahasa lain menyusul; untuk sekarang jalankan di LazyEditor laptop.`,
+        message: `${path.split(/[\\/]/).pop()}: di HP, Run bisa untuk Python (.py), JavaScript (.js), dan Java (.java). Bahasa lain menyusul; untuk sekarang jalankan di LazyEditor laptop.`,
         buttons: [{ label: 'Mengerti', value: 'ok', primary: true }],
       });
       return;

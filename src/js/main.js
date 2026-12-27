@@ -771,8 +771,7 @@ function init() {
   $('welcome-version').textContent = `v${APP_VERSION}`;
   if (IS_ANDROID) {
     $('welcome-open-label').textContent = 'Buka proyek…';
-    $('welcome-sample-label').textContent = 'Coba contoh (Python, JavaScript)';
-    $('welcome-tagline').textContent = 'Tulis Python & JavaScript, tekan Run, langsung di HP.';
+    $('welcome-tagline').textContent = 'Tulis Python, Java & JavaScript, tekan Run, langsung di HP.';
   }
   $('welcome-recent-list').addEventListener('click', (e) => {
     const item = e.target.closest('[data-recent-path]');

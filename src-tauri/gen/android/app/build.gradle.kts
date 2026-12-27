@@ -89,6 +89,15 @@ rust {
     rootDirRel = "../../../"
 }
 
+// Java on Android: ECJ + D8 + JDK stubs into src/main/assets/java (see
+// src-tauri/android-java/README.md). The script returns at once when up to date.
+val javaToolchain by tasks.registering(Exec::class) {
+    commandLine("bash", rootProject.file("../../../scripts/build-java-android.sh").absolutePath)
+    environment("ANDROID_HOME", android.sdkDirectory.absolutePath)
+    environment("JAVA_HOME", System.getProperty("java.home"))
+}
+tasks.named("preBuild") { dependsOn(javaToolchain) }
+
 dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")

@@ -18,6 +18,8 @@ pub struct AppState {
     pub installs: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// Pending `input()` of in-app (WebAssembly) runs, keyed by run id.
     pub stdin: crate::web_runtime::StdinMap,
+    /// The in-app Java run on Android (one at a time).
+    pub java: crate::android_java::JavaState,
 }
 
 impl AppState {
@@ -28,6 +30,7 @@ impl AppState {
             ptys: Mutex::new(HashMap::new()),
             installs: Mutex::new(HashMap::new()),
             stdin: Mutex::default(),
+            java: Mutex::default(),
         }
     }
 

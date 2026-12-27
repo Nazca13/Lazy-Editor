@@ -27,7 +27,7 @@ Pilih perangkatmu, klik, pasang. Tidak perlu setup apa pun.
 | **Windows** 10/11 (64-bit) | [**LazyEditor-windows-x64-setup.exe**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) · [`.msi`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) | ± 5 MB |
 | **macOS** 12+ (Intel & Apple Silicon) | [**LazyEditor-macos-universal.dmg**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) | ± 9 MB |
 | **Linux** Ubuntu/Debian | [**LazyEditor-linux-amd64.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) · [`.AppImage`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [`.rpm`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) | ± 7 MB |
-| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) | ± 10 MB |
+| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) | ± 17 MB |
 | **iPhone / iPad** | Belum tersedia (lihat [FAQ](#-faq)) | |
 
 Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/releases).
@@ -66,7 +66,7 @@ Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/rel
 2. Buka file-nya. Kalau diminta, izinkan **"Instal dari sumber ini"** untuk browser atau file manager-mu.
 3. Pasang, lalu buka **LazyEditor** dari layar utama.
 
-Di Android kamu bisa menulis kode, mengelola file, mencari, memakai terminal shell Android, dan semua tema. Menjalankan Python/Java/Node langsung di HP sedang disiapkan (lihat [Roadmap](Docs/ROADMAP.md)).
+Di Android kamu bisa menulis kode, mengelola file, mencari, memakai terminal shell Android, semua tema, dan **menekan Run langsung di HP**: Python 3.14 (unduh sekali ±13,5 MB, lalu offline), Java 21 dan JavaScript (bawaan, tanpa unduhan). `input()`/`Scanner` dijawab lewat kolom di panel Run.
 </details>
 
 ---

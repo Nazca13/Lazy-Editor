@@ -72,7 +72,7 @@ const mock = () => {
     platform: 'android-aarch64', manifestVersion: 'builtin-2026.12', fromCache: false, remoteError: null,
     runtimes: [
       { id: 'python', name: 'Python', version: '3.14', variant: 'wasm', status: installed ? 'installed' : 'not_installed', archiveSizeBytes: 13530536, installedSizeBytes: 13530536, installPath: null, binaryPath: null, description: 'Jalan langsung di HP (WebAssembly). Unduh sekali, lalu bisa dipakai offline.', available: true },
-      { id: 'java', name: 'Java', version: '21', variant: 'jlink', status: 'coming_soon', archiveSizeBytes: 0, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Segera hadir di HP.', available: false },
+      { id: 'java', name: 'Java', version: '21', variant: 'ecj-art', status: 'builtin', archiveSizeBytes: 0, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Java 21 (ECJ) jalan di mesin Java bawaan Android, tanpa unduhan.', available: true },
       { id: 'node', name: 'JavaScript', version: 'bawaan', variant: 'webview', status: 'builtin', archiveSizeBytes: 0, installedSizeBytes: 0, installPath: null, binaryPath: null, description: 'Jalan langsung di dalam app, tanpa unduhan.', available: true },
     ],
   });
@@ -107,6 +107,23 @@ const mock = () => {
     menu_set_auto_save: () => null,
     webrun_stdin: ({ runId, line }) => fetch(`http://127.0.0.1:8702/input/${runId}`, { method: 'POST', body: line ?? '' }).then(() => null),
     webrun_end: () => null,
+    // Java on Android: compile → started → program output; stdin answers the prompt.
+    java_run: ({ path, onEvent }) => {
+      let n = 0;
+      const emit = (message) => window['_' + onEvent.id]({ index: n++, message });
+      window.__javaEmit = emit;
+      window.__javaRunPath = path;
+      setTimeout(() => emit({ type: 'status', text: 'Mengompilasi Java…' }), 50);
+      setTimeout(() => { emit({ type: 'started' }); emit({ type: 'stdout', text: 'Siapa namamu? ' }); }, 200);
+      return 'java-1';
+    },
+    java_stdin: ({ runId, line }) => {
+      if (runId !== 'java-1') throw { code: 'NOT_FOUND', message: runId, detail: null };
+      window.__javaEmit({ type: 'stdout', text: `Halo, ${line}!\n` });
+      setTimeout(() => window.__javaEmit({ type: 'exit', code: 0 }), 30);
+      return null;
+    },
+    java_stop: () => null,
     app_check_update: () => ({ current: '0.1.0', latest: '0.2.0', newer: true, url: 'https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0' }),
     'plugin:opener|open_url': ({ url }) => { window.__opened = url; return null; },
     session_get: () => ({ lastWorkspace: null, openTabs: [], activeTab: null, sidebarOpen: true, sidebarWidth: 240, terminalOpen: false, terminalHeight: 230 }),
@@ -558,6 +575,22 @@ const mock = () => {
   await mp.screenshot({ path: path.join(OUT, 'p4-phone-js.png') });
   step('phone: JavaScript runs in the app without install, prompt() answered in the Run panel');
 
+  await mp.click('.activitybar [data-sidebar-view="explorer"]');
+  await mp.waitForFunction(() => !document.getElementById('app').classList.contains('sidebar-collapsed'));
+  if (!(await mp.$('.file-tree__row[data-path="/ws/src/App.java"]'))) await mp.click('.file-tree__row[data-path="/ws/src"]');
+  await mp.click('.file-tree__row[data-path="/ws/src/App.java"]');
+  await mp.waitForSelector('.tab.is-active[data-path="/ws/src/App.java"]');
+  await mp.click('#run-btn');
+  await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 10000 });
+  await mp.fill('.run-input__field', 'Sari');
+  await mp.keyboard.press('Enter');
+  await mp.waitForSelector('.run-head[data-state="ok"]', { timeout: 10000 });
+  const javaOut = await mp.textContent('.run-console__out');
+  if (!javaOut.includes('Siapa namamu? Sari') || !javaOut.includes('Halo, Sari!')) throw new Error(`unexpected Java output:\n${javaOut}`);
+  if ((await mp.evaluate(() => window.__javaRunPath)) !== '/ws/src/App.java') throw new Error('java_run got the wrong file');
+  await mp.screenshot({ path: path.join(OUT, 'p4-phone-java.png') });
+  step('phone: Java runs in the app (ECJ + ART), Scanner input from the Run panel');
+
   await mp.click('#app-menu-btn');
   await mp.waitForSelector('.app-menu .app-menu__item:has-text("Simpan Semua")');
   if (await mp.$('.app-menu__item:has-text("Jendela Baru")')) throw new Error('phones must not offer New Window');
@@ -588,10 +621,11 @@ const mock = () => {
   const phoneCards = await mp.$$eval('.runtime-card', (els) => els.map((e) => e.textContent));
   if (!phoneCards.some((t) => t.includes('Python') && t.includes('Terpasang'))) throw new Error(`Python should be installed: ${phoneCards}`);
   if (!phoneCards.some((t) => t.includes('JavaScript') && t.includes('Bawaan'))) throw new Error('JavaScript should be built in');
+  if (!phoneCards.some((t) => t.startsWith('Java ') && t.includes('Bawaan'))) throw new Error(`Java should be built in: ${phoneCards}`);
   if (phoneCards.some((t) => /Installed|Coming Soon/.test(t))) throw new Error('runtime labels must be Indonesian');
   await mp.screenshot({ path: path.join(OUT, 'p7-phone-runtimes.png') });
   await mp.keyboard.press('Escape');
-  step('phone: Runtime Manager shows Python installed (WebAssembly), JavaScript built in, Java coming soon');
+  step('phone: Runtime Manager shows Python installed (WebAssembly), Java and JavaScript built in');
   await phone.close();
 
   if (errors.length) {

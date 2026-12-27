@@ -108,7 +108,7 @@ fn utf8_boundary(bytes: &[u8]) -> usize {
     n
 }
 
-fn take_text(pending: &mut Vec<u8>, all: bool) -> String {
+pub(crate) fn take_text(pending: &mut Vec<u8>, all: bool) -> String {
     let cut = if all { pending.len() } else { utf8_boundary(pending) };
     let text = String::from_utf8_lossy(&pending[..cut]).into_owned();
     pending.drain(..cut);

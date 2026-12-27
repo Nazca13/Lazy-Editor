@@ -354,7 +354,13 @@ Android 10+ melarang app menjalankan program hasil unduhan, jadi di HP (atau des
 - **`webrun_stdin`** — **Args:** `{ "runId": "run-…", "line": "Budi" }` (`line: null` = EOF) → `null`. Baris yang datang sebelum worker meminta disimpan dulu.
 - **`webrun_end`** — **Args:** `{ "runId": "run-…" }` → `null`. Melepas `input()` yang masih menunggu (dengan EOF) dan menghapus slot.
 
-Frontend: `web-runner.js` + `workers/py-worker.js` / `workers/js-worker.js`, output di panel **Run** (`run-console.js`). File `.py` proyek disalin ke `/project` di worker agar `import` antar-file jalan; traceback hanya berisi frame pengguna.
+Frontend: `web-runner.js` + `workers/py-worker.js` / `workers/js-worker.js`, output di panel **Run** (`run-console.js`).
+
+### 5.7 Java di Android (`android_java.rs`)
+ECJ 3.38 + D8 (R8 9.6.3) dibundel di APK (`assets/java`, ±7 MB; dibuat `scripts/build-java-android.sh`), disalin MainActivity ke `runtimes/java-android` (read-only), lalu dijalankan sebagai proses anak oleh `dalvikvm` milik ART: kompilasi (`-21 -Xemacs -sourcepath <root>`) → D8 (`--min-api 24`) → program. Katalog: `java` = `status: "builtin"`.
+- **`java_run`** — **Args:** `{ "path": "/…/Hello.java", "onEvent": Channel }` → `"java-<id>"`. Event (tag `type`): `status {text}` · `started` · `stdout {text}` · `stderr {text}` · `exit {code}` (`code: null` = dihentikan). Error kompilasi berformat javac (`path:line: error: …`) → Problems. **Error:** `INVALID_INPUT` (bukan Android, toolchain belum tersalin, atau Java lain masih jalan), `PATH_OUTSIDE_WORKSPACE`.
+- **`java_stdin`** — **Args:** `{ "runId": "java-…", "line": "Budi" }` (`null` = tutup stdin/EOF) → `null`.
+- **`java_stop`** — **Args:** `{ "runId": "java-…" }` → `null`. Membunuh proses anak (loop tak berujung, `System.exit` tidak menyentuh app). File `.py` proyek disalin ke `/project` di worker agar `import` antar-file jalan; traceback hanya berisi frame pengguna.
 
 ---
 

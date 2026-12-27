@@ -36,4 +36,5 @@ npm run tauri build        # release bundle (target ≤ 20 MB)
 - macOS menu is custom (no "Close Window"; Quit emits `lazy://quit-requested`) so Cmd+W closes a tab and Cmd+Q respects unsaved changes.
 - New Window / Duplicate Workspace spawn a separate process with env `LAZYEDITOR_OPEN_FOLDER`; only normal launches register `tauri-plugin-single-instance` (a second launch focuses `main`).
 - Android runs code in-app (`web_runtime.rs` + `web-runner.js`): Pyodide files on the `lazyrt` scheme, stdin = sync XHR to `lazyrt://…/stdin/<run>` answered by `webrun_stdin`. wry on Android drops scheme responses held > 30 s, hence the 202 re-poll. `LAZYEDITOR_WEB_RUNTIMES=1` enables this on desktop for dev.
+- Java on Android (`android_java.rs`): ECJ 3.38 + D8 from `assets/java` (built by `scripts/build-java-android.sh`, Gradle `preBuild`) run under ART `dalvikvm` as child processes. Dex files must be read-only; ECJ ≥ 3.40 needs `Runtime.version()` (missing on ART).
 - Target WebView floor is Safari 15 (macOS 12): avoid `color-mix()`, `:has()`, and other Safari 16+ CSS.
