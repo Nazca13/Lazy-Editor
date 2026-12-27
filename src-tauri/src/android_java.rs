@@ -358,7 +358,9 @@ mod tests {
         let sp = args.iter().position(|a| a == "-sourcepath").unwrap();
         assert_eq!(args[sp + 1], "/ws/src");
         assert_eq!(args.last().unwrap(), "/ws/src/a/App.java");
-        assert!(args[2].ends_with("ecj.dex.jar:/rt/java-android/compat.dex.jar"));
+        let tc = Path::new("/rt/java-android");
+        let expected = format!("{}:{}", path_str(&tc.join("ecj.dex.jar")), path_str(&tc.join("compat.dex.jar")));
+        assert_eq!(args[2], expected);
     }
 
     #[test]
