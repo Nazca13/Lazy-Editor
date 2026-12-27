@@ -14,6 +14,7 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 - APK rilis ditandatangani kunci tetap (secret `ANDROID_KEY_*`), jadi versi berikutnya bisa dipasang menimpa (Update) tanpa uninstall.
 
 ### Fixed
+- **Windows: pemasangan WebView2 gagal/lama.** Installer kini membawa bootstrapper WebView2 sendiri, dan ada **`LazyEditor-windows-x64-offline-setup.exe`** yang sudah berisi WebView2 (tanpa internet).
 - Tampilan dari HP 320 px sampai iPad 13": tombol Run tidak lagi menimpa kotak pencarian di tablet, pintasan keyboard & petunjuk Ctrl+P disembunyikan di layar sentuh, label "proyek" di sidebar Android, aksi explorer tersembunyi saat belum ada folder. Audit otomatis `tests/e2e/responsive.cjs` (8 ukuran, cek luberan).
 - Sentuhan di Android: tanpa kilatan abu-abu saat tap, efek hover tidak lagi "nyangkut" setelah disentuh (hover hanya untuk mouse, layar sentuh pakai umpan balik saat ditekan), tanpa pantulan scroll seluruh app.
 - **Notifikasi pembaruan:** cek otomatis kini juga jalan di Android, dan versi baru tetap ditandai (titik di tombol ☰, item "Update x tersedia" di menu, lencana versi, tombol Download di Tentang) sampai kamu update. Sebelumnya hanya toast 12 detik di desktop.

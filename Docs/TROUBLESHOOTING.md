@@ -38,7 +38,10 @@ Kumpulan kendala teknis yang paling sering muncul saat mengembangkan aplikasi Ta
 
 ## 6. Windows: Aplikasi Langsung Blank Putih atau Gagal Dibuka
 - **Penyebab:** WebView2 Runtime belum terpasang (umum di Windows 10 lama).
-- **Solusi:** Pasang *Microsoft Edge WebView2 Evergreen Runtime* (atau atur mode embed installer WebView2 di `tauri.conf.json` bila ingin distribusi universal — catatan: mode download bootstrapper menjaga ukuran installer tetap mini).
+- **Solusi (pilih salah satu):**
+  1. Pakai installer offline **`LazyEditor-windows-x64-offline-setup.exe`** dari halaman Release (sudah berisi WebView2, tidak butuh internet saat dipasang).
+  2. Pasang *Microsoft Edge WebView2 Runtime* (Evergreen Standalone Installer x64) dari https://developer.microsoft.com/microsoft-edge/webview2/, lalu jalankan installer LazyEditor lagi.
+- Sejak v0.2.1 installer biasa membawa bootstrapper WebView2 sendiri (`embedBootstrapper`); internet tetap diperlukan bila WebView2 belum ada.
 
 ---
 

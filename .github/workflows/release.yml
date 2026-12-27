@@ -42,7 +42,7 @@ jobs:
 
             | Perangkat | File |
             |---|---|
-            | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` |
+            | Windows 10/11 | `LazyEditor-windows-x64-setup.exe` (gagal memasang WebView2 / tanpa internet: `LazyEditor-windows-x64-offline-setup.exe`) |
             | macOS 12+ (Intel & Apple Silicon) | `LazyEditor-macos-universal.dmg` |
             | Linux (Ubuntu/Debian) | `LazyEditor-linux-amd64.deb` atau `LazyEditor-linux-x86_64.AppImage` |
             | Android 7+ | `LazyEditor-android.apk` (HP lama 32-bit: `LazyEditor-android-armv7.apk`) |
@@ -117,7 +117,11 @@ jobs:
               cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg stable/LazyEditor-macos-universal.dmg ;;
             Windows)
               cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-setup.exe
-              cp src-tauri/target/release/bundle/msi/*.msi stable/LazyEditor-windows-x64.msi ;;
+              cp src-tauri/target/release/bundle/msi/*.msi stable/LazyEditor-windows-x64.msi
+              # Offline installer: WebView2 included, for PCs where downloading it fails.
+              rm -f src-tauri/target/release/bundle/nsis/*-setup.exe
+              npx tauri build --bundles nsis --config '{"bundle":{"windows":{"webviewInstallMode":{"type":"offlineInstaller","silent":true}}}}'
+              cp src-tauri/target/release/bundle/nsis/*-setup.exe stable/LazyEditor-windows-x64-offline-setup.exe ;;
             Linux)
               cp src-tauri/target/release/bundle/deb/*.deb stable/LazyEditor-linux-amd64.deb
               cp src-tauri/target/release/bundle/appimage/*.AppImage stable/LazyEditor-linux-x86_64.AppImage
