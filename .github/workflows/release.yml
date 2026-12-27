@@ -183,7 +183,20 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEY_BASE64" ]; then
-            echo "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            # Pasted secrets often carry spaces/newlines; base64 ignores none of them.
+            if ! printf '%s' "$ANDROID_KEY_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
+              echo "::error title=ANDROID_KEY_BASE64::not valid base64. Paste the whole content of ~/lazyeditor-android-key/keystore-base64.txt (pbcopy < that file)."
+              exit 1
+            fi
+            if [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+              echo "::error title=Android signing::ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD must be set too."
+              exit 1
+            fi
+            if ! keytool -list -keystore "$RUNNER_TEMP/upload.jks" -storepass "$ANDROID_KEY_PASSWORD" -alias "$ANDROID_KEY_ALIAS" > /dev/null 2>&1; then
+              echo "::error title=Android signing::the keystore opened from ANDROID_KEY_BASE64 does not accept ANDROID_KEY_PASSWORD / ANDROID_KEY_ALIAS (alias should be lazyeditor)."
+              exit 1
+            fi
+            echo "Signing with the ANDROID_KEY_* release key."
           else
             # No secrets yet: a throwaway key still gives a small, installable release APK
             # (a debug build is ~160 MB). Updates need the same key: set the secrets.

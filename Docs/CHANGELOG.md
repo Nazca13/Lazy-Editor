@@ -2,21 +2,26 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
-## [0.2.1] — 2026-12-27
+## [0.2.2] — 2026-12-27
 
 ### Added
 - **Folder proyek di HP: Penyimpanan internal › LazyEditor.** Setiap proyek = sub-folder di sana, terlihat di File Manager dan tetap ada walau app di-uninstall. Buka Proyek menawarkan izin "akses semua file" sekali; proyek lama di folder privat app dipindahkan otomatis (tanpa menimpa). Command `storage_status`, `storage_request`.
 - **Pengaturan › Tentang & Pembaruan:** versi, platform, tombol Periksa pembaruan (hasil langsung tampil + Download).
 - Explorer: folder kosong menampilkan "Folder ini masih kosong" + tombol File baru / Folder baru; setelah Proyek baru di HP, explorer langsung terbuka.
 
-### Changed
-- **APK Android per jenis CPU:** `LazyEditor-android.apk` kini khusus arm64 (hampir semua HP sejak 2017), ±17 MB, bukan APK universal 43 MB. HP lama 32-bit: `LazyEditor-android-armv7.apk`; emulator: `-x86_64.apk`.
-- APK rilis ditandatangani kunci tetap (secret `ANDROID_KEY_*`), jadi versi berikutnya bisa dipasang menimpa (Update) tanpa uninstall.
-
 ### Fixed
 - **Windows: pemasangan WebView2 gagal/lama.** Installer kini membawa bootstrapper WebView2 sendiri, dan ada **`LazyEditor-windows-x64-offline-setup.exe`** yang sudah berisi WebView2 (tanpa internet).
 - Tampilan dari HP 320 px sampai iPad 13": tombol Run tidak lagi menimpa kotak pencarian di tablet, pintasan keyboard & petunjuk Ctrl+P disembunyikan di layar sentuh, label "proyek" di sidebar Android, aksi explorer tersembunyi saat belum ada folder. Audit otomatis `tests/e2e/responsive.cjs` (8 ukuran, cek luberan).
 - Sentuhan di Android: tanpa kilatan abu-abu saat tap, efek hover tidak lagi "nyangkut" setelah disentuh (hover hanya untuk mouse, layar sentuh pakai umpan balik saat ditekan), tanpa pantulan scroll seluruh app.
+- **Android: APK hilang dari v0.2.1** (langkah tanda tangan gagal karena isi secret `ANDROID_KEY_BASE64` tidak valid). Langkah itu kini membersihkan spasi/baris baru, memvalidasi keystore + password + alias, dan menyebut secret mana yang salah.
+
+## [0.2.1] — 2026-12-27
+
+> Rilis desktop saja: APK Android gagal ditandatangani (lihat 0.2.2).
+
+### Changed
+- **APK Android per jenis CPU:** `LazyEditor-android.apk` kini khusus arm64 (hampir semua HP sejak 2017), ±17 MB, bukan APK universal 43 MB. HP lama 32-bit: `LazyEditor-android-armv7.apk`; emulator: `-x86_64.apk`.
+- APK rilis ditandatangani kunci tetap (secret `ANDROID_KEY_*`), jadi versi berikutnya bisa dipasang menimpa (Update) tanpa uninstall.
 - **Notifikasi pembaruan:** cek otomatis kini juga jalan di Android, dan versi baru tetap ditandai (titik di tombol ☰, item "Update x tersedia" di menu, lencana versi, tombol Download di Tentang) sampai kamu update. Sebelumnya hanya toast 12 detik di desktop.
 
 ## [0.2.0] — 2026-12-27

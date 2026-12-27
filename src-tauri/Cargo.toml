@@ -1,6 +1,6 @@
 [package]
 name = "lazy-editor"
-version = "0.2.1"
+version = "0.2.2"
 description = "Ultra-lightweight cross-platform code editor with on-demand runtimes"
 authors = ["Muhammad Diddar Al'Afzaal <Nazca13>"]
 license = "MIT"

@@ -175,6 +175,7 @@
 - [x] Folder proyek `Penyimpanan internal › LazyEditor` (izin akses semua file via `StoragePlugin.kt`) + pindah otomatis dari folder privat. Diuji di emulator: izin → `Contoh` pindah → Proyek baru `tugas-1` → File baru `Main.java` → Run (Scanner) "Tahun depan 17".
 - [x] Folder kosong di explorer kini bertuliskan + tombol File/Folder baru (penyebab "folder baru tidak bisa dibuka").
 - [x] Pengaturan › Tentang & Pembaruan. Responsif 320 px–iPad 13" (`tests/e2e/responsive.cjs`). Sentuhan Android (tap highlight, hover nyangkut, overscroll).
+- [~] v0.2.1 terbit dari `f29be68` (tag dibuat sebelum commit berikutnya): desktop saja, APK gagal di langkah tanda tangan (isi `ANDROID_KEY_BASE64` tidak valid). Langkah itu diperkuat (bersihkan spasi, validasi keytool, pesan per secret) → v0.2.2 berisi semua perbaikan + APK. WebView2 Windows: `embedBootstrapper` + installer offline.
 
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
