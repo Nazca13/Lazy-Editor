@@ -264,7 +264,7 @@ function aboutSection() {
     const dl = document.createElement('button');
     dl.className = 'link-btn';
     dl.textContent = 'Download';
-    dl.addEventListener('click', () => openLink(info.url));
+    dl.addEventListener('click', () => openLink(info.downloadUrl || info.url));
     status.append(dl);
   };
   show(store.get('update'));

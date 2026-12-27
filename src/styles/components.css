@@ -1301,6 +1301,10 @@
   box-shadow: var(--shadow-pop);
   animation: menuEnter var(--dur-fast) var(--ease-out-quint) both;
   transform-origin: top left;
+  max-height: calc(100vh - 16px);
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 /* Opacity only: menus are positioned with transform, which an animation would override. */
@@ -1819,6 +1823,7 @@
     display: none;
   }
 
+  /* Dialogs become bottom sheets (thumb reach, nothing under the title bar); pickers stay on top for the keyboard. */
   .modal-scrim {
     padding-top: 6vh;
   }
@@ -1828,6 +1833,72 @@
   .modal-dialog--picker {
     width: calc(100vw - 24px);
     max-height: 84vh;
+  }
+
+  .modal-dialog:not(.modal-dialog--picker) {
+    align-self: flex-end;
+    width: 100vw;
+    max-height: calc(100vh - 56px);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    border-bottom: 0;
+    transform: translate3d(0, 32px, 0);
+  }
+
+  .modal-scrim.is-open .modal-dialog:not(.modal-dialog--picker) {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .modal__header,
+  .modal__body,
+  .modal__footer {
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+
+  .modal__footer {
+    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal__footer .btn {
+    min-height: 40px;
+  }
+
+  .modal__footer--split {
+    flex-wrap: wrap;
+  }
+
+  .setting-row {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .setting-row select,
+  .setting-row input[type="number"] {
+    height: 36px;
+    max-width: 100%;
+  }
+
+  /* Runtime card: icon + text on top, action full width below. */
+  .runtime-card {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .runtime-card > :nth-child(3),
+  .runtime-card__progress {
+    grid-column: 1 / -1;
+  }
+
+  .runtime-card > :nth-child(3) .btn {
+    width: 100%;
+    min-height: 40px;
+  }
+
+  .runtime-card__badge {
+    grid-row: auto;
+  }
+
+  .pill {
+    margin-left: 0;
   }
 
   .toast-stack {

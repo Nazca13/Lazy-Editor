@@ -58,6 +58,10 @@ const { mock } = require('./mock.cjs');
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`http ${r.status()} ${r.url()}`); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`); });
   await page.addInitScript(mock);
+const updateDialog = (pg) => pg.locator('.modal-scrim.is-open .modal__title:has-text("Pembaruan")');
+const dismissStartupUpdate = (pg) =>
+  pg.addLocatorHandler(updateDialog(pg), () => pg.click('.modal-scrim.is-open button:has-text("Batal")'));
+await dismissStartupUpdate(page);
   const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
   const step = (msg) => console.log(`✓ ${msg}`);
   const calls = (cmd) => page.evaluate((c) => window.__calls.filter(([n]) => n === c).map(([, a]) => a), cmd);
@@ -296,9 +300,10 @@ const { mock } = require('./mock.cjs');
   await page.click('#status-version');
   await page.waitForSelector(`.modal-scrim.is-open .about__version:has-text("Versi ${pkgVersion}")`);
   await shot('13-about');
+  await page.removeLocatorHandler(updateDialog(page)); // from here the update dialog is the thing under test
   await page.click('.modal-scrim.is-open button:has-text("Periksa pembaruan")');
-  await page.waitForSelector('.toast-item:has-text("0.2.0 tersedia")');
-  await page.click('.toast-item:has-text("0.2.0 tersedia")');
+  await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Pembaruan 0.2.0 tersedia")');
+  await page.click('.modal-scrim.is-open button:has-text("Download sekarang")');
   await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
   await page.keyboard.press('Escape');
   // The update stays visible after the toast: dot on ☰, version badge, menu entry.
@@ -308,7 +313,7 @@ const { mock } = require('./mock.cjs');
   await page.click('#status-version');
   await page.click('.modal-scrim.is-open .about__update');
   await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
-  step(`version v${pkgVersion} in status bar + About; update check toast, status bar badge and About button open the release page`);
+  step(`version v${pkgVersion} in status bar + About; update dialog, status bar badge and About button open the release page`);
 
   await menu('close-folder');
   await page.waitForFunction(() => !document.getElementById('tree-empty').classList.contains('is-hidden') && !document.querySelector('.file-tree__row'));
@@ -340,6 +345,7 @@ const { mock } = require('./mock.cjs');
   mp.on('pageerror', (e) => errors.push(`phone pageerror: ${e.message}`));
   mp.on('console', (m) => { if (m.type() === 'error') errors.push(`phone console: ${m.text()}`); });
   await mp.addInitScript(mock);
+await dismissStartupUpdate(mp);
   await mp.goto(URL);
   await mp.waitForSelector('#welcome:not(.is-hidden)');
   await mp.waitForTimeout(300);
@@ -408,7 +414,7 @@ const { mock } = require('./mock.cjs');
     if (!(await mp.textContent('.run-console__out')).includes('Halo Ani')) throw new Error('second run did not get its input');
     step('phone: Run installs Python once, input() asks inline, output + traceback in Run panel, Problems updated; second run reuses Python');
   } else {
-    await mp.click('.panel-terminal[data-view="run"] [data-action="stop"]');
+    await mp.click('.panel-terminal[data-view="run"] [data-action="stop"]:visible');
     await mp.waitForSelector('.run-head[data-state="idle"]');
     step('phone: Run installs Python once and opens the Run panel (set PYODIDE_DIR to execute real Python)');
   }

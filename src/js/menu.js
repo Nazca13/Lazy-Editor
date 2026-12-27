@@ -80,7 +80,9 @@ export function openAppMenu(anchor, items, onPick) {
   document.body.append(menuEl);
   const r = anchor.getBoundingClientRect();
   const left = Math.min(r.left, window.innerWidth - menuEl.offsetWidth - 8);
-  menuEl.style.transform = `translate3d(${Math.max(8, left)}px, ${r.bottom + 4}px, 0)`;
+  const top = r.bottom + 4;
+  menuEl.style.maxHeight = `${Math.max(120, window.innerHeight - top - 8)}px`;
+  menuEl.style.transform = `translate3d(${Math.max(8, left)}px, ${top}px, 0)`;
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('keydown', onKey, true);
   menuEl.querySelector('.app-menu__item:not(:disabled)')?.focus();

@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.3] — 2026-12-27
+
+### Added
+- **Update langsung:** saat ada versi baru (cek otomatis 8 dtk setelah app dibuka, atau manual) muncul dialog "Pembaruan x tersedia" → *Download sekarang* membuka file installer/APK yang cocok untuk platform ini (`downloadUrl`: APK arm64/armv7/x86_64, DMG, setup.exe, AppImage). Dialog startup tidak memotong dialog lain dan hanya muncul sekali per versi per sesi.
+
+### Changed
+- **Mobile:** dialog (Pengaturan, Runtime Manager, About, konfirmasi) jadi *bottom sheet* penuh lebar di HP; kartu runtime menumpuk (tombol Pasang selebar kartu); baris pengaturan membungkus; tombol footer ≥ 40 px; menu File/konteks dibatasi tinggi layar dan bisa di-scroll (tidak lagi keluar layar).
+
 ## [0.2.2] — 2026-12-27
 
 ### Added

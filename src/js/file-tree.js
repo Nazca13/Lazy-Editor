@@ -276,7 +276,7 @@ function openMenu(x, y, row) {
   document.body.append(menuEl);
   const { width, height } = menuEl.getBoundingClientRect();
   const left = Math.min(x, window.innerWidth - width - 4);
-  const top = Math.min(y, window.innerHeight - height - 4);
+  const top = Math.max(4, Math.min(y, window.innerHeight - height - 4));
   menuEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
 }
 

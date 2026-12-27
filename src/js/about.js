@@ -3,7 +3,7 @@
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { ipc } from './ipc.js';
 import * as store from './store.js';
-import { openModal } from './dialog.js';
+import { openModal, confirmDialog } from './dialog.js';
 import { showError, showToast } from './toast.js';
 import logoUrl from '../assets/logo.png';
 
@@ -28,6 +28,8 @@ export async function openLink(url) {
   }
 }
 
+let sessionDismissed = '';
+
 /**
  * Compare with the latest GitHub release.
  * @param {{quiet?: boolean}} [opts] quiet: only speak up when a newer version exists (startup check)
@@ -44,11 +46,16 @@ export async function checkForUpdates({ quiet = false } = {}) {
   // until the user updates (a toast alone is easy to miss).
   store.set('update', info.newer ? info : null);
   if (info.newer) {
-    showToast(`LazyEditor ${info.latest} tersedia (kamu memakai ${info.current}). Ketuk untuk download.`, {
-      type: 'ok',
-      onClick: () => openLink(info.url),
-      duration: 15000,
+    // A startup check asks once per version; a manual check always asks.
+    // Never interrupt something the user is already doing in a dialog or picker.
+    if (quiet && (sessionDismissed === info.latest || document.querySelector('.modal-scrim.is-open'))) return info;
+    const yes = await confirmDialog({
+      title: `Pembaruan ${info.latest} tersedia`,
+      message: `Kamu memakai versi ${info.current}. Download versi ${info.latest} sekarang, lalu buka filenya untuk memperbarui.`,
+      confirmLabel: 'Download sekarang',
     });
+    if (yes) openLink(info.downloadUrl || info.url);
+    else sessionDismissed = info.latest;
   } else if (!quiet) {
     showToast(`LazyEditor ${info.current} sudah versi terbaru.`, { type: 'ok' });
   }
@@ -106,7 +113,7 @@ export function openAbout() {
     const notice = document.createElement('button');
     notice.className = 'btn btn--primary btn--block btn-motion about__update';
     notice.textContent = `Download versi ${available.latest}`;
-    notice.addEventListener('click', () => openLink(available.url));
+    notice.addEventListener('click', () => openLink(available.downloadUrl || available.url));
     body.append(notice);
   }
   body.append(facts, links);

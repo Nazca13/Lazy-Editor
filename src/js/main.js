@@ -623,7 +623,7 @@ const actions = {
   'check-update': () => checkForUpdates(),
   'open-update': () => {
     const update = store.get('update');
-    if (update) openLink(update.url);
+    if (update) openLink(update.downloadUrl || update.url);
   },
   'toggle-autosave': () => toggleAutoSave(),
   'show-problems': () => terminal.showPanelView('problems'),

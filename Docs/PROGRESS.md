@@ -177,6 +177,12 @@
 - [x] Pengaturan › Tentang & Pembaruan. Responsif 320 px–iPad 13" (`tests/e2e/responsive.cjs`). Sentuhan Android (tap highlight, hover nyangkut, overscroll).
 - [~] v0.2.1 terbit dari `f29be68` (tag dibuat sebelum commit berikutnya): desktop saja, APK gagal di langkah tanda tangan (isi `ANDROID_KEY_BASE64` tidak valid). Langkah itu diperkuat (bersihkan spasi, validasi keytool, pesan per secret) → v0.2.2 berisi semua perbaikan + APK. WebView2 Windows: `embedBootstrapper` + installer offline.
 
+### 2026-12-27 (lanjutan) — v0.2.3: UI HP bottom sheet + dialog update (agent: Claude Code)
+- [x] Dialog jadi bottom sheet di HP, kartu runtime/pengaturan responsif, menu tidak lagi keluar layar (audit 320 px → iPad 13" tanpa overflow).
+- [x] Update: dialog "Download sekarang" membuka installer/APK sesuai platform (`downloadUrl`); tes Rust `update_asset_per_platform`.
+- [x] E2E diperbaiki: handler dialog update startup, `Stop:visible`. Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 65 • `npm test` ✅ 15 • `npm run build` ✅ • E2E penuh + Pyodide asli ✅.
+- [~] v0.2.2 tidak pernah di-tag (tag terakhir v0.2.1); semuanya ikut v0.2.3. Cek hasil run Release (APK, Windows, macOS) setelah tag.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|

@@ -988,6 +988,21 @@ pub struct UpdateInfo {
     latest: String,
     newer: bool,
     url: String,
+    /// Direct link to this platform's installer/APK in the release (falls back to `url`).
+    download_url: String,
+}
+
+/// Release asset name for an OS/arch (see `.github/workflows/release.yml`).
+fn asset_name(os: &str, arch: &str) -> Option<&'static str> {
+    match (os, arch) {
+        ("android", "arm") => Some("LazyEditor-android-armv7.apk"),
+        ("android", "x86_64") => Some("LazyEditor-android-x86_64.apk"),
+        ("android", _) => Some("LazyEditor-android.apk"),
+        ("macos", _) => Some("LazyEditor-macos-universal.dmg"),
+        ("windows", _) => Some("LazyEditor-windows-x64-setup.exe"),
+        ("linux", _) => Some("LazyEditor-linux-x86_64.AppImage"),
+        _ => None,
+    }
 }
 
 /// `1.10.0` > `1.9.3`; a leading `v` and any `-pre`/`+build` suffix are ignored.
@@ -1037,7 +1052,17 @@ pub async fn app_check_update() -> LazyResult<UpdateInfo> {
         .filter(|u| u.starts_with("https://github.com/"))
         .unwrap_or("https://github.com/Nazca13/Lazy-Editor/releases/latest")
         .to_string();
-    Ok(UpdateInfo { newer: is_newer(&latest, &current), current, latest, url })
+    let wanted = asset_name(std::env::consts::OS, std::env::consts::ARCH);
+    let download_url = body
+        .get("assets")
+        .and_then(|a| a.as_array())
+        .into_iter()
+        .flatten()
+        .find(|a| a.get("name").and_then(|n| n.as_str()) == wanted)
+        .and_then(|a| a.get("browser_download_url").and_then(|u| u.as_str()))
+        .filter(|u| u.starts_with("https://github.com/"))
+        .map_or_else(|| url.clone(), str::to_string);
+    Ok(UpdateInfo { newer: is_newer(&latest, &current), current, latest, url, download_url })
 }
 
 #[tauri::command]
@@ -1536,6 +1561,15 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn update_asset_per_platform() {
+        assert_eq!(asset_name("android", "aarch64"), Some("LazyEditor-android.apk"));
+        assert_eq!(asset_name("android", "arm"), Some("LazyEditor-android-armv7.apk"));
+        assert_eq!(asset_name("macos", "x86_64"), Some("LazyEditor-macos-universal.dmg"));
+        assert_eq!(asset_name("windows", "x86_64"), Some("LazyEditor-windows-x64-setup.exe"));
+        assert_eq!(asset_name("freebsd", "x86_64"), None);
     }
 
     #[test]
