@@ -185,7 +185,9 @@ jobs:
           if [ -n "$ANDROID_KEY_BASE64" ]; then
             # Pasted secrets often carry spaces/newlines; base64 ignores none of them.
             if ! printf '%s' "$ANDROID_KEY_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/upload.jks" 2>/dev/null; then
-              echo "::error title=ANDROID_KEY_BASE64::not valid base64. Paste the whole content of ~/lazyeditor-android-key/keystore-base64.txt (pbcopy < that file)."
+              clean=$(printf '%s' "$ANDROID_KEY_BASE64" | tr -d ' \r\n\t')
+              bad=$(printf '%s' "$clean" | tr -d 'A-Za-z0-9+/=' | wc -c | tr -d ' ')
+              echo "::error title=ANDROID_KEY_BASE64::not valid base64 (length ${#clean} after trimming, expected 3500; ${bad} characters outside the base64 alphabet). Paste the whole content of ~/lazyeditor-android-key/keystore-base64.txt (pbcopy < that file) into a Secret, not a Variable."
               exit 1
             fi
             if [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
