@@ -137,9 +137,9 @@ Sumber ada di `branding/`:
 
 | File | Dipakai untuk |
 |---|---|
-| `logo_editor.png` | logo asli |
+| `logo_editor.png` | logo asli (kurung kurawal gradasi, latar putih) |
 | `logo-transparent.png` | logo tanpa latar |
-| `app-icon-1024.png` | ikon desktop (tile gelap membulat) |
+| `app-icon-1024.png` | ikon desktop (tile putih membulat) |
 | `app-icon-android-1024.png` | ikon Android (full-bleed, aman untuk mask launcher) |
 
 ```bash

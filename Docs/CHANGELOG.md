@@ -2,6 +2,14 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.5] — 2026-12-29
+
+> v0.2.4 tidak pernah dipublikasikan (runner macOS arm64 GitHub kehabisan kapasitas); semua isinya ada di sini.
+
+### Changed
+- **Logo baru** (kurung kurawal gradasi biru–ungu) menggantikan logo lama sepenuhnya: ikon macOS/Windows/Linux, ikon Android (adaptive, latar putih), logo di Tentang dan README, serta sumber di `branding/`. Ikon memakai tile putih membulat karena bagian biru tua logo tidak terbaca di latar gelap.
+- Build macOS di CI dan Release memakai runner `macos-15-intel` (antrean terpisah dari arm64 yang penuh); hasilnya tetap universal (Intel + Apple Silicon).
+
 ## [0.2.4] — 2026-12-29
 
 ### Added

@@ -189,6 +189,11 @@
 - [~] Belum terbukti di perangkat asli: perilaku keyboard Android (hanya disimulasikan lewat resize viewport), `Cmd+\`` (jendela baru adalah proses terpisah, mungkin tidak bisa dicycle), tombol Tempel (izin clipboard WebView).
 - [ ] Tinggal: commit + tag v0.2.4 (versi sudah dinaikkan; push/tag sempat ditolak pengaman otomatis, menunggu keputusan pemilik).
 
+### 2026-12-29 (lanjutan) — Logo baru + runner macOS → v0.2.5 (agent: Claude Code)
+- [x] Logo lama dihapus total: `branding/*`, `src/assets/logo.png`, `src-tauri/icons/*`, mipmap Android semua diganti dari logo baru (tile putih membulat).
+- [x] v0.2.4: Android/Windows/Linux sukses, macOS dibatalkan GitHub (kapasitas runner arm64) → tag v0.2.4 tidak pernah terbit; Release & CI sekarang `macos-15-intel`.
+- [ ] Tinggal: commit + tag v0.2.5 oleh pemilik (push ditolak pengaman otomatis di sesi ini); hapus draft v0.2.4 di halaman Releases.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
