@@ -166,13 +166,18 @@ Lokasi proyek. Android dengan izin penyimpanan: `<penyimpanan internal>/LazyEdit
 Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan berubah dari tempat lain. No-op di OS lain.
 - **Args:** `{ "checked": true }` • **Response:** `null`
 
+### 2.13b `runtime_versions`
+**Tentang** di menu ☰: versi Python, Node.js, dan Java yang akan dipakai Run (runtime LazyEditor dulu, lalu yang terpasang di komputer). Android: Python (Pyodide), Java (ECJ + D8), dan JavaScript (WebView) sebagai teks tetap.
+- **Args:** `{}`
+- **Response:** `[{ "id": "python", "name": "Python", "version": "3.12.1", "source": "sistem" }, …]` — `version: null` = belum terpasang; `source`: `LazyEditor` | `sistem` | `bawaan app`.
+
 ### 2.14 `app_check_update`
 **Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka, desktop & Android): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub. Hasil `newer: true` disimpan di store `update`: titik di tombol ☰, item menu "Update x tersedia", lencana versi, dan tombol Download di Tentang.
 - **Args:** `{}`
 - **Response:** `{ "current": "0.1.0", "latest": "0.2.0", "newer": true, "url": "https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0", "downloadUrl": "https://github.com/Nazca13/Lazy-Editor/releases/download/v0.2.0/LazyEditor-macos-universal.dmg" }`. `downloadUrl` = installer/APK platform ini (fallback ke `url`); update diminta lewat dialog "Download sekarang".
 - **Error:** `NETWORK_ERROR` (offline, belum ada rilis, atau GitHub menolak).
 
-Link GitHub dibuka lewat `tauri-plugin-opener`; capability hanya mengizinkan `https://github.com/Nazca13/*`.
+Link GitHub dibuka lewat `tauri-plugin-opener`; capability hanya mengizinkan `https://github.com/Nazca13/*`, `https://ko-fi.com/nazca13`, dan `https://saweria.co/Nazca13` (link dukungan di Tentang).
 
 **Event `lazy://menu`** (macOS): payload = id aksi menu (`save-all`, `auto-save`, `close-folder`, `new-window`, `problems`, …), sama dengan id menu File di dalam app.
 

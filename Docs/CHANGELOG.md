@@ -2,6 +2,21 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.4] — 2026-12-29
+
+### Added
+- **Izin akses saat drag & drop** (seperti "trust this folder" di VS Code): folder/file dari luar workspace memunculkan dialog *Beri akses ke folder ini?* — **Izinkan folder** (jadi workspace, akses penuh), **Hanya file ini**, atau **Batal**. Mengakhiri "Akses ditolak: path berada di luar workspace aktif" untuk file tetangga/import/Save.
+- **Versi runtime di Tentang:** Python, Node.js, dan Java yang dipakai Run (`runtime_versions`; Android: teks tetap Pyodide / ECJ + D8 / WebView).
+- **Tab menerima saran autocomplete** ("pri" + Tab → `print`); Tab hanya menjorok bila tidak ada saran. Java kini punya saran (kata kunci, kelas umum, `main`, `sout`, `fori`, `scanner`).
+- **Tombol Tempel** di bar simbol HP (beberapa keyboard Android tidak mengirim event paste).
+- **Link dukungan** Ko-fi dan Saweria di Tentang dan README (tanpa popup).
+
+### Fixed
+- **Paste dari luar dibersihkan:** spasi di depan baris (penyebab Python `IndentationError: unexpected indent`), indentasi bersama satu blok, spasi non-breaking, karakter zero-width, CRLF, dan tanda kutip lengkung (pada file kode).
+- **Keyboard Android turun → bar simbol ikut hilang**, editor kehilangan fokus, navigasi bawah dan tombol terminal bisa ditekan lagi.
+- **Java:** `public class HelloWorld` di `test.java` tidak lagi gagal ("should be declared in a file named…"): dikompilasi dari salinan bernama sesuai kelas (desktop dan Android).
+- macOS: menu Window ditandai sebagai menu jendela sistem (Zoom, Bring All to Front, daftar jendela).
+
 ## [0.2.3] — 2026-12-27
 
 ### Added

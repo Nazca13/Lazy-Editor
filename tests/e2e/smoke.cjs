@@ -230,6 +230,19 @@ await dismissStartupUpdate(page);
   await page.waitForSelector('.tab.is-active[data-path="/ws/src/App.java"]');
   step('drag & drop file → opens in a tab');
 
+  // Outside the workspace the drop asks first (like VS Code's trust prompt).
+  const drop = (paths) => page.evaluate((p) => window['_' + window.__listeners['tauri://drag-drop']]({ event: 'tauri://drag-drop', id: 1, payload: { paths: p, position: { x: 10, y: 10 } } }), paths);
+  await drop(['/other/notes.txt']);
+  await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Beri akses ke folder ini?")');
+  await page.click('.modal-scrim.is-open button:has-text("Hanya file ini")');
+  await page.waitForSelector('.tab.is-active[data-path="/other/notes.txt"]');
+  await drop(['/proj2']);
+  await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Beri akses ke folder ini?")');
+  await page.click('.modal-scrim.is-open button:has-text("Batal")');
+  await page.waitForSelector('.modal-scrim.is-open', { state: 'detached' });
+  if ((await page.textContent('#workspace-name')) !== 'ws') throw new Error('Batal must keep the current workspace');
+  step('drag & drop outside the workspace asks for access: "Hanya file ini" opens it, "Batal" keeps the workspace');
+
   // Settings modal with theme gallery
   await page.click('.activitybar [data-action="open-settings"]');
   await page.waitForSelector('.modal-scrim.is-open .theme-card[data-theme="mocha"]');
@@ -245,8 +258,8 @@ await dismissStartupUpdate(page);
   await page.waitForSelector('.modal-scrim.is-open .runtime-card');
   await page.waitForTimeout(400);
   await shot('07-runtime-manager');
-  await page.keyboard.press('Escape');
   const cards = await page.$$eval('.runtime-card', (els) => els.map((e) => e.textContent));
+  await page.keyboard.press('Escape');
   if (!cards.some((t) => t.includes('Node.js') && t.includes('Pasang'))) throw new Error('Node.js should be installable');
   if (!['cpp', 'go', 'rust', 'swift'].every((id) => cards.some((t) => t.startsWith(id) || t.includes(id)))) throw new Error('coming-soon runtimes missing');
   step('Runtime Manager opens & closes with Escape; Node.js installable, C/C++/Go/Rust/Swift coming soon');
@@ -300,6 +313,14 @@ await dismissStartupUpdate(page);
   await page.click('#status-version');
   await page.waitForSelector(`.modal-scrim.is-open .about__version:has-text("Versi ${pkgVersion}")`);
   await shot('13-about');
+  await page.evaluate(() => { window.__opened = ''; });
+  await page.click('.about__links button:has-text("Dukung di Ko-fi")');
+  await page.waitForFunction(() => window.__opened === 'https://ko-fi.com/nazca13');
+  await page.click('.about__links button:has-text("Dukung di Saweria")');
+  await page.waitForFunction(() => window.__opened === 'https://saweria.co/Nazca13');
+  await page.waitForSelector('.about__facts dd:has-text("3.12.1 (sistem)")');
+  await page.waitForSelector('.about__facts dd:has-text("22.3.0 (LazyEditor)")');
+  await page.waitForSelector('.about__facts dd:has-text("Belum terpasang")');
   await page.removeLocatorHandler(updateDialog(page)); // from here the update dialog is the thing under test
   await page.click('.modal-scrim.is-open button:has-text("Periksa pembaruan")');
   await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Pembaruan 0.2.0 tersedia")');
@@ -379,6 +400,45 @@ await dismissStartupUpdate(mp);
   if (tail !== '(x)') throw new Error(`symbol bar insert wrong: ${tail}`);
   await mp.screenshot({ path: path.join(OUT, 'p3-phone-editor.png') });
   step('phone: symbol bar shows while editing (nav hidden) and inserts "()" with caret inside');
+  // These steps edit a scratch buffer so the Run steps below keep their program.
+  await mp.keyboard.press('Control+n');
+  await mp.waitForSelector('.tab.is-active[data-path^="untitled:"]');
+  await mp.click('.cm-content');
+  // Soft keyboard: the viewport shrinks while it is up; hiding it must blur the editor (symbol bar + nav back).
+  const vp = mp.viewportSize();
+  await mp.setViewportSize({ width: vp.width, height: vp.height - 300 });
+  await mp.waitForTimeout(150);
+  await mp.setViewportSize(vp);
+  await mp.waitForFunction(() => !document.querySelector('#editor-host').contains(document.activeElement));
+  await mp.waitForFunction(() => document.querySelector('.activitybar').getBoundingClientRect().height > 0);
+  if (await mp.$eval('#keybar', (el) => el.getBoundingClientRect().height > 0)) throw new Error('symbol bar still visible after the keyboard went down');
+  step('phone: hiding the soft keyboard blurs the editor, hides the symbol bar and brings the nav back');
+
+  // Paste from outside: a leading space (Python "unexpected indent") and curly quotes are cleaned.
+  await mp.click('.cm-content');
+  await mp.keyboard.press('Control+End');
+  await mp.keyboard.insertText('\n');
+  await mp.evaluate(async () => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', ' print (\u201Chalo\u201D)');
+    document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  const pasted = await mp.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).find((t) => t.includes('halo')));
+  if (pasted !== 'print (\u201Chalo\u201D)') throw new Error(`paste not cleaned: ${JSON.stringify(pasted)} in ${JSON.stringify(await mp.evaluate(() => document.querySelector('.cm-content').innerText))}`);
+  step('phone: pasted text loses its stray leading space (curly quotes stay in plain text)');
+
+  // Tab finishes the suggestion instead of indenting.
+  await mp.keyboard.press('Control+End');
+  await mp.keyboard.type('pri');
+  await mp.waitForSelector('.cm-tooltip-autocomplete');
+  await mp.click('.keybar__key:has-text("Tab")');
+  const accepted = await mp.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).findLast((t) => t.trim()));
+  if (!/^print\b/.test(accepted) || /^\s/.test(accepted) || accepted === 'pri') throw new Error(`Tab did not accept the suggestion: ${JSON.stringify(accepted)}`);
+  step('phone: Tab (key and bar) accepts the autocomplete suggestion');
+
+  await mp.keyboard.press('Control+w');
+  await mp.click('.modal-scrim.is-open button:has-text("Jangan Simpan")');
+  await mp.waitForSelector('.tab.is-active[data-path="/ws/main.py"]');
   await mp.click('#tab-list .tab.is-active'); // blur the editor
   await mp.$eval('.cm-content', (el) => el.blur());
   await mp.waitForFunction(() => document.querySelector('.activitybar').getBoundingClientRect().height > 0);
@@ -392,7 +452,9 @@ await dismissStartupUpdate(mp);
   await mp.click('.modal-scrim.is-open button:has-text("Pasang & Jalankan")');
   await mp.waitForSelector('.panel-terminal[data-view="run"] .run-head:not(.is-hidden)');
   if (PYODIDE_DIR) {
-    await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 120000 });
+    await mp.waitForSelector('.run-input:not(.is-hidden)', { timeout: 120000 }).catch(async (e) => {
+      throw new Error(`${e.message.split('\n')[0]} | out=${JSON.stringify(await mp.textContent('.run-console__out'))} | doc=${JSON.stringify(await mp.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n')))}`);
+    });
     if (!(await mp.textContent('.run-console__out')).includes('Nama: ')) throw new Error('input() prompt not shown');
     await mp.screenshot({ path: path.join(OUT, 'p4-phone-input.png') });
     await mp.waitForTimeout(2000); // past one 202 re-poll

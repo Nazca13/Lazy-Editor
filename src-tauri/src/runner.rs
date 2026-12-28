@@ -146,6 +146,29 @@ pub fn java_main_class(src: &str, file_stem: &str) -> String {
     public_re.captures(src).map_or_else(|| file_stem.to_string(), |c| c[1].to_string())
 }
 
+/// Name of the public top-level type, which javac/ECJ require to match the file name.
+pub fn java_public_type(src: &str) -> Option<String> {
+    let re = regex::Regex::new(r"(?m)^[ \t]*public\s+(?:final\s+|abstract\s+|sealed\s+)*(?:class|interface|enum|record)\s+([A-Za-z_$][A-Za-z0-9_$]*)").ok()?;
+    re.captures(src).map(|c| c[1].to_string())
+}
+
+/// `public class HelloWorld` inside `test.java` fails to compile ("should be declared in a
+/// file named HelloWorld.java"). Compile a copy named after the class instead, so a
+/// scratch file name never blocks a beginner. Other files keep compiling in place.
+pub(crate) fn java_compile_target(src: &str, file: &Path, scratch: &Path) -> LazyResult<PathBuf> {
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+    match java_public_type(src) {
+        Some(name) if name != stem => {
+            let dir = scratch.join("named");
+            std::fs::create_dir_all(&dir)?;
+            let copy = dir.join(format!("{name}.java"));
+            std::fs::write(&copy, src)?;
+            Ok(copy)
+        }
+        _ => Ok(file.to_path_buf()),
+    }
+}
+
 /// `src/com/demo/App.java` + `package com.demo` → `src` (javac's source root).
 pub fn java_source_root(file: &Path, package: Option<&str>) -> PathBuf {
     let parent = file.parent().unwrap_or(Path::new(""));
@@ -335,6 +358,80 @@ pub(crate) fn resolve_toolchain(
         .ok_or_else(|| LazyError::RuntimeNotInstalled(runtime_id.into()))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuntimeVersion {
+    id: &'static str,
+    name: &'static str,
+    /// First line of `--version`, or a fixed description on phones; `None` = not installed.
+    version: Option<String>,
+    /// Where it comes from: "LazyEditor", "sistem" or "bawaan app".
+    source: &'static str,
+}
+
+/// Parses `Python 3.12.1`, `v22.3.0` or `openjdk version "21.0.2" …` down to the version number.
+fn parse_version(out: &str) -> Option<String> {
+    let line = out.lines().find(|l| l.chars().any(|c| c.is_ascii_digit()))?;
+    let start = line.find(|c: char| c.is_ascii_digit())?;
+    let rest = &line[start..];
+    let end = rest
+        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '+' || c == '-'))
+        .unwrap_or(rest.len());
+    Some(rest[..end].to_string())
+}
+
+/// About > installed Python / Node.js / Java versions (the toolchains Run would pick).
+#[tauri::command]
+pub async fn runtime_versions(state: State<'_, AppState>) -> LazyResult<Vec<RuntimeVersion>> {
+    if crate::web_runtime::enabled() {
+        let fixed =
+            |id, name, version: &str| RuntimeVersion { id, name, version: Some(version.into()), source: "bawaan app" };
+        return Ok(vec![
+            fixed("python", "Python", "3.14 (Pyodide)"),
+            fixed("java", "Java", "21 (ECJ + D8)"),
+            fixed("javascript", "JavaScript", "WebView"),
+        ]);
+    }
+    let runtimes_dir = state.runtimes_dir();
+    let mut out = Vec::new();
+    for (id, name, flag) in
+        [("python", "Python", "--version"), ("node", "Node.js", "--version"), ("java", "Java", "-version")]
+    {
+        let dir = runtimes_dir.clone();
+        let found = blocking(move || {
+            let Ok(tool) = resolve_toolchain(&dir, id, name, search_dirs) else {
+                return Ok(None);
+            };
+            let source = if tool.label.ends_with("(sistem)") { "sistem" } else { "LazyEditor" };
+            // `java -version` prints to stderr; a hung binary must not freeze the dialog.
+            let mut child = std::process::Command::new(&tool.runner)
+                .arg(flag)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::piped())
+                .spawn()?;
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+            while child.try_wait()?.is_none() {
+                if std::time::Instant::now() > deadline {
+                    let _ = child.kill(); // result is simply "unknown"
+                    return Ok(Some((None, source)));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let output = child.wait_with_output()?;
+            let text =
+                format!("{}{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr));
+            Ok(Some((parse_version(&text), source)))
+        })
+        .await?;
+        out.push(match found {
+            Some((version, source)) => RuntimeVersion { id, name, version, source },
+            None => RuntimeVersion { id, name, version: None, source: "" },
+        });
+    }
+    Ok(out)
+}
+
 fn short_hash(s: &str) -> String {
     Sha256::digest(s.as_bytes()).iter().take(6).map(|b| format!("{b:02x}")).collect()
 }
@@ -379,12 +476,13 @@ pub(crate) fn build(
         let build_dir = java_build_root.join(short_hash(&path_str(&base)));
         std::fs::create_dir_all(&build_dir)?;
         let javac = tool.compiler.clone().ok_or_else(|| LazyError::RuntimeNotInstalled(runtime_id.into()))?;
+        let target = java_compile_target(&src, &file, &build_dir)?;
         let plan = JavaPlan {
             javac: &javac,
             java: &tool.runner,
             build_dir: &path_str(&build_dir),
             source_root: &path_str(&java_source_root(&file, package.as_deref())),
-            file: &file_s,
+            file: &path_str(&target),
             main_class: &main_class,
         };
         reject_control_chars(&[plan.javac, plan.java, plan.build_dir, plan.source_root, plan.file, plan.main_class])?;
@@ -503,6 +601,31 @@ mod tests {
         let store = temp_bin("WindowsApps");
         fake_exe(&store, "node");
         assert_eq!(find_executable(&["node"], &[store]), None);
+    }
+
+    #[test]
+    fn public_class_in_a_differently_named_file_compiles_from_a_copy() {
+        let dir = std::env::temp_dir().join(format!("lz-java-{}", std::process::id()));
+        let file = dir.join("test.java");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = "public class HelloWorld {\n  public static void main(String[] a) {}\n}\n";
+        assert_eq!(java_public_type(src).as_deref(), Some("HelloWorld"));
+        let target = java_compile_target(src, &file, &dir.join("b")).unwrap();
+        assert_eq!(target.file_name().unwrap(), "HelloWorld.java");
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), src);
+        // Matching name or no public type: compile the file itself.
+        let same = java_compile_target(src, &dir.join("HelloWorld.java"), &dir.join("b")).unwrap();
+        assert_eq!(same, dir.join("HelloWorld.java"));
+        assert_eq!(java_public_type("class A { public static class B {} }"), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn parse_version_handles_each_tool() {
+        assert_eq!(parse_version("Python 3.12.1\n").as_deref(), Some("3.12.1"));
+        assert_eq!(parse_version("v22.3.0\n").as_deref(), Some("22.3.0"));
+        assert_eq!(parse_version("openjdk version \"21.0.2\" 2024-01-16\n").as_deref(), Some("21.0.2"));
+        assert_eq!(parse_version("no digits here"), None);
     }
 
     #[test]

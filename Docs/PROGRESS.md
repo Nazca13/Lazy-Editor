@@ -183,6 +183,12 @@
 - [x] E2E diperbaiki: handler dialog update startup, `Stop:visible`. Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 65 • `npm test` ✅ 15 • `npm run build` ✅ • E2E penuh + Pyodide asli ✅.
 - [~] v0.2.2 tidak pernah di-tag (tag terakhir v0.2.1); semuanya ikut v0.2.3. Cek hasil run Release (APK, Windows, macOS) setelah tag.
 
+### 2026-12-29 — Nyaman ngoding di HP: paste, Tab, keyboard, Java (agent: Claude Code)
+- [x] `paste.js` (dibersihkan saat paste + tombol Tempel), Tab = terima saran, saran Java, keyboard turun → blur, Java nama file ≠ nama kelas, versi runtime di Tentang, link Ko-fi/Saweria, menu Window macOS.
+- Verifikasi: `cargo clippy -D warnings` ✅ • `cargo test` ✅ 67 • `npm test` ✅ 20 • `npm run build` ✅ • E2E penuh + Pyodide asli ✅ (3 langkah HP baru) • audit responsif 320 px → iPad 13" tanpa overflow.
+- [~] Belum terbukti di perangkat asli: perilaku keyboard Android (hanya disimulasikan lewat resize viewport), `Cmd+\`` (jendela baru adalah proses terpisah, mungkin tidak bisa dicycle), tombol Tempel (izin clipboard WebView).
+- [ ] Tinggal: commit + tag v0.2.4 (versi sudah dinaikkan; push/tag sempat ditolak pengaman otomatis, menunggu keputusan pemilik).
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|

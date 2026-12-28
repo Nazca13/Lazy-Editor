@@ -18,7 +18,7 @@ use tauri::{AppHandle, Manager, State};
 use crate::error::{LazyError, LazyResult};
 use crate::fs_ops::path_str;
 use crate::pty::take_text;
-use crate::runner::{java_main_class, java_package, java_source_root};
+use crate::runner::{java_compile_target, java_main_class, java_package, java_source_root};
 use crate::state::{lock, AppState};
 
 /// ART's launcher: inside the ART APEX since Android 11, the runtime APEX on 10,
@@ -229,8 +229,10 @@ fn run(
     std::fs::create_dir_all(&dex)?;
     let cwd = file.parent().unwrap_or(Path::new("/"));
 
+    // ECJ also wants `public class X` in X.java; compile a correctly named copy when needed.
+    let target = java_compile_target(&src, file, work)?;
     let _ = out.send(JavaEvent::Status { text: "Mengompilasi Java…".into() });
-    match step(slot, stopped, &ecj_args(tc, &root, &classes, file), cwd, false, out, true)? {
+    match step(slot, stopped, &ecj_args(tc, &root, &classes, &target), cwd, false, out, true)? {
         Some(0) => {}
         other => return Ok(other.map(|_| 1)),
     }

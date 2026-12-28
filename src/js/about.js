@@ -10,6 +10,9 @@ import logoUrl from '../assets/logo.png';
 /* global __APP_VERSION__ */
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0.0';
 const REPO = 'https://github.com/Nazca13/Lazy-Editor';
+// Support links live in About and the README only: no popups, never in the way of coding.
+const KOFI = 'https://ko-fi.com/nazca13';
+const SAWERIA = 'https://saweria.co/Nazca13';
 
 export function platformName() {
   const ua = navigator.userAgent;
@@ -94,12 +97,46 @@ export function openAbout() {
     facts.append(dt, dd);
   }
 
+  // Runtime versions load after the dialog is up (spawns `--version` for each).
+  const runtimeValues = new Map();
+  for (const name of ['Python', 'Node.js', 'Java']) {
+    const dt = document.createElement('dt');
+    dt.textContent = name;
+    const dd = document.createElement('dd');
+    dd.textContent = 'Memeriksa…';
+    runtimeValues.set(name, dd);
+    facts.append(dt, dd);
+  }
+  ipc
+    .runtimeVersions()
+    .then((list) => {
+      for (const rt of list) {
+        let dd = runtimeValues.get(rt.name);
+        if (!dd) {
+          const dt = document.createElement('dt');
+          dt.textContent = rt.name;
+          dd = document.createElement('dd');
+          facts.append(dt, dd);
+        }
+        dd.textContent = rt.version ? `${rt.version}${rt.source ? ` (${rt.source})` : ''}` : 'Belum terpasang';
+      }
+      for (const [name, dd] of runtimeValues) {
+        if (dd.textContent === 'Memeriksa…') dd.textContent = 'Tidak tersedia';
+      }
+    })
+    .catch((err) => {
+      for (const dd of runtimeValues.values()) dd.textContent = 'Tidak diketahui';
+      showError(err);
+    });
+
   const links = document.createElement('div');
   links.className = 'about__links';
   for (const [label, url] of [
     ['GitHub', REPO],
     ['Catatan rilis', `${REPO}/releases`],
     ['Laporkan masalah', `${REPO}/issues`],
+    ['Dukung di Ko-fi', KOFI],
+    ['Dukung di Saweria', SAWERIA],
   ]) {
     const a = document.createElement('button');
     a.className = 'link-btn';

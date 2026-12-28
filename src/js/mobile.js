@@ -1,6 +1,7 @@
 // Touch & small-screen helpers: symbol bar above the soft keyboard, drawer-style
 // sidebar on phones. Everything here is inert on desktop with a mouse.
 import * as editor from './editor.js';
+import { showToast } from './toast.js';
 
 export const IS_ANDROID = /Android/i.test(navigator.userAgent);
 // Android always counts as touch: with a hardware keyboard/mouse attached (tablets,
@@ -16,6 +17,7 @@ document.documentElement.classList.toggle('is-android', IS_ANDROID);
 /** [label, action]: `text` (+ `back` caret steps) is typed, `cmd` runs an editor command. */
 const KEYS = [
   ['Tab', { cmd: 'tab' }],
+  ['Tempel', { cmd: 'paste' }],
   ['{ }', { text: '{}', back: 1 }],
   ['( )', { text: '()', back: 1 }],
   ['[ ]', { text: '[]', back: 1 }],
@@ -37,6 +39,15 @@ const KEYS = [
   ['↷', { cmd: 'redo' }],
 ];
 
+async function pasteKey() {
+  try {
+    await editor.pasteFromClipboard();
+  } catch {
+    // Clipboard read denied: tell the user the manual way (long-press) instead of failing silently.
+    showToast('Izin clipboard ditolak. Tahan lama di editor, lalu pilih Tempel.', { type: 'error' });
+  }
+}
+
 function buildKeybar() {
   const bar = document.getElementById('keybar');
   const frag = document.createDocumentFragment();
@@ -56,8 +67,33 @@ function buildKeybar() {
     if (!key) return;
     e.preventDefault();
     const action = KEYS[Number(key.dataset.index)][1];
-    if (action.cmd) editor.runEditorCommand(action.cmd);
+    if (action.cmd === 'paste') pasteKey();
+    else if (action.cmd) editor.runEditorCommand(action.cmd);
     else editor.insertAtCursor(action.text, action.back ?? 0);
+  });
+}
+
+/**
+ * Calls `onHidden` when the soft keyboard goes away. The visual viewport shrinks while
+ * the keyboard is up; a rotation changes the width, which resets the baseline height.
+ */
+function watchSoftKeyboard(onHidden) {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  let baseline = vv.height;
+  let width = vv.width;
+  let open = false;
+  vv.addEventListener('resize', () => {
+    if (vv.width !== width) {
+      width = vv.width;
+      baseline = vv.height;
+      open = false;
+      return;
+    }
+    baseline = Math.max(baseline, vv.height);
+    const nowOpen = baseline - vv.height > 120;
+    if (open && !nowOpen) onHidden();
+    open = nowOpen;
   });
 }
 
@@ -77,6 +113,11 @@ export function initMobile({ closeSidebar }) {
     host.addEventListener('focusout', () => {
       workbench.classList.remove('keybar-open');
       app.classList.remove('is-editing');
+    });
+    watchSoftKeyboard(() => {
+      // Back gesture / "hide keyboard" leaves the editor focused: blur it so the symbol bar
+      // goes away and the bottom nav, terminal and Run controls are reachable again.
+      if (host.contains(document.activeElement)) document.activeElement.blur();
     });
   }
   // Phones: tapping a file in the drawer opens it and gets the drawer out of the way.

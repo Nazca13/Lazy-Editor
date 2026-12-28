@@ -83,6 +83,12 @@ const overflow = () => {
     await page.keyboard.press('Escape');
 
     await page.click('#app-menu-btn');
+    await page.click('.app-menu__item:has-text("Tentang")');
+    await page.waitForSelector('.modal-scrim.is-open .about__links');
+    await check('about');
+    await page.keyboard.press('Escape');
+
+    await page.click('#app-menu-btn');
     await page.click('.app-menu__item:has-text("Buka Proyek")');
     await page.waitForSelector('.picker__item');
     await check('projects');

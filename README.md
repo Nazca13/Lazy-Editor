@@ -14,6 +14,8 @@
   <a href="https://github.com/Nazca13/Lazy-Editor/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Nazca13/Lazy-Editor/ci.yml?label=CI"></a>
   <a href="LICENSE"><img alt="Lisensi MIT" src="https://img.shields.io/badge/lisensi-MIT-98c379"></a>
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-c678dd">
+  <a href="https://ko-fi.com/nazca13"><img alt="Dukung di Ko-fi" src="https://img.shields.io/badge/Ko--fi-dukung-ff5e5b?logo=ko-fi&logoColor=white"></a>
+  <a href="https://saweria.co/Nazca13"><img alt="Dukung di Saweria" src="https://img.shields.io/badge/Saweria-dukung-faae2b"></a>
 </p>
 
 ---
@@ -201,6 +203,15 @@ Docs/                   PRD, arsitektur, API, desain, keamanan, roadmap, progres
 
 Panduan lengkap: [`Docs/SETUP_GUIDE.md`](Docs/SETUP_GUIDE.md) · Kontribusi: [`Docs/CODING_GUIDELINES.md`](Docs/CODING_GUIDELINES.md) · Keamanan: [`Docs/SECURITY.md`](Docs/SECURITY.md)
 </details>
+
+## ☕ Dukung LazyEditor
+
+LazyEditor gratis, tanpa iklan, dan tanpa pelacak. Kalau terasa membantu, kamu bisa mentraktir pengembangnya:
+
+- [Ko-fi](https://ko-fi.com/nazca13) (internasional)
+- [Saweria](https://saweria.co/Nazca13) (QRIS, e-wallet, transfer bank)
+
+Link yang sama ada di app: menu ☰ → **Tentang**. Tidak ada popup yang meminta donasi.
 
 ## 📄 Lisensi
 

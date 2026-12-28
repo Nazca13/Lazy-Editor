@@ -16,7 +16,7 @@ import { initRuntimeUi, openRuntimeManager } from './runtime-ui.js';
 import { openSettings, applyDocumentSettings, updateSettings, setTheme, THEMES } from './settings-ui.js';
 import { registerCommands, openCommandPalette } from './command-palette.js';
 import { openPicker } from './search-panel.js';
-import { promptDialog } from './dialog.js';
+import { promptDialog, choose } from './dialog.js';
 import { toggleDrawer, attachGhostResize } from './motion.js';
 import { showError, showToast } from './toast.js';
 import { hydrateIcons, ICONS } from '../assets/icons.js';
@@ -483,7 +483,17 @@ function openThemePicker() {
   });
 }
 
-/** Dropped folder → open as workspace; dropped files → open in tabs (drop = consent, like a dialog pick). */
+const slashes = (p) => p.replace(/\\/g, '/').replace(/\/$/, '');
+
+function inWorkspace(path) {
+  const root = store.get('workspace')?.rootPath;
+  return Boolean(root) && (slashes(path) === slashes(root) || slashes(path).startsWith(`${slashes(root)}/`));
+}
+
+/**
+ * Dropped item outside the workspace: ask first, like VS Code's "trust this folder".
+ * Yes → the folder becomes the workspace (full read/write/run access to it).
+ */
 async function openDropped(paths) {
   for (const raw of paths) {
     let entry;
@@ -493,11 +503,29 @@ async function openDropped(paths) {
       showError(err);
       continue;
     }
-    if (entry.isDir) {
-      await openFolder(entry.path);
+    if (inWorkspace(entry.path)) {
+      if (!entry.isDir) await tabs.openFile(entry.path);
+      continue;
+    }
+    const folder = entry.isDir ? entry.path : entry.path.replace(/[\\/][^\\/]*$/, '');
+    const name = folder.split(/[\\/]/).filter(Boolean).pop() ?? folder;
+    const answer = await choose({
+      title: 'Beri akses ke folder ini?',
+      message: entry.isDir
+        ? `"${name}" ada di luar workspace. Kalau diizinkan, LazyEditor bisa membaca, mengubah, dan menjalankan file di dalamnya. Izinkan hanya untuk folder yang kamu percaya.`
+        : `File ini ada di luar workspace. Izinkan seluruh folder "${name}" supaya file lain di sana (import, simpan, jalankan) juga bisa diakses, atau buka file ini saja.`,
+      buttons: [
+        { label: 'Batal', value: 'cancel' },
+        ...(entry.isDir ? [] : [{ label: 'Hanya file ini', value: 'file' }]),
+        { label: 'Izinkan folder', value: 'folder', primary: true },
+      ],
+    });
+    if (answer === 'file') {
+      await tabs.openFile(entry.path);
+    } else if (answer === 'folder') {
+      if (await openFolder(folder) && !entry.isDir) await tabs.openFile(entry.path);
       return; // one workspace at a time
     }
-    await tabs.openFile(entry.path);
   }
 }
 

@@ -129,11 +129,19 @@ fn install_macos_menu(app: &mut tauri::App, auto_save: bool) -> tauri::Result<()
             &item("open-runtimes", "Runtime Manager…", None)?,
         ],
     )?;
-    let window = Submenu::with_items(
+    // The special id makes macOS treat this as its Window menu (window list, Cmd+` cycling).
+    let window = Submenu::with_id_and_items(
         app,
+        tauri::menu::WINDOW_SUBMENU_ID,
         "Window",
         true,
-        &[&PredefinedMenuItem::minimize(app, None)?, &PredefinedMenuItem::fullscreen(app, None)?],
+        &[
+            &PredefinedMenuItem::minimize(app, None)?,
+            &PredefinedMenuItem::maximize(app, None)?,
+            &PredefinedMenuItem::fullscreen(app, None)?,
+            &sep()?,
+            &PredefinedMenuItem::bring_all_to_front(app, None)?,
+        ],
     )?;
     app.set_menu(Menu::with_items(app, &[&app_menu, &file, &edit, &view, &run, &window])?)?;
     app.on_menu_event(|handle, event| {
@@ -235,6 +243,7 @@ pub fn run() {
             pty::pty_resize,
             pty::pty_kill,
             runtime_mgr::runtime_get_catalog,
+            runner::runtime_versions,
             runtime_mgr::runtime_install,
             runtime_mgr::runtime_cancel_install,
             runtime_mgr::runtime_uninstall,

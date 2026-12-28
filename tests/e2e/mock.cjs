@@ -84,6 +84,11 @@ const mock = () => {
     session_get: () => ({ lastWorkspace: null, openTabs: [], activeTab: null, sidebarOpen: true, sidebarWidth: 240, terminalOpen: false, terminalHeight: 230 }),
     session_save: ({ session }) => session,
     runtime_get_catalog: () => catalog(),
+    runtime_versions: () => [
+      { id: 'python', name: 'Python', version: '3.12.1', source: 'sistem' },
+      { id: 'node', name: 'Node.js', version: '22.3.0', source: 'LazyEditor' },
+      { id: 'java', name: 'Java', version: null, source: '' },
+    ],
     runtime_install: ({ runtimeId }) => {
       const emit = (p) => window['_' + listeners['runtime://progress']]({ event: 'runtime://progress', id: 1, payload: p });
       const base = { runtimeId, downloadedBytes: 0, totalBytes: 18500000, percent: 0, speedBytesPerSec: 0, message: '', errorCode: null };

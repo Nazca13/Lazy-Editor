@@ -1,6 +1,6 @@
 // CodeMirror 6 manager: one EditorView, one cached EditorState per open file, so
 // switching tabs keeps cursor/selection/undo history and costs a setState (<2ms).
-import { EditorState, Compartment, RangeSetBuilder } from '@codemirror/state';
+import { EditorState, EditorSelection, Compartment, RangeSetBuilder } from '@codemirror/state';
 import {
   EditorView,
   keymap,
@@ -29,7 +29,16 @@ import {
   cursorLineUp,
   cursorLineDown,
 } from '@codemirror/commands';
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap, completeAnyWord } from '@codemirror/autocomplete';
+import {
+  acceptCompletion,
+  autocompletion,
+  completionKeymap,
+  closeBrackets,
+  closeBracketsKeymap,
+  completeAnyWord,
+  completeFromList,
+  snippetCompletion,
+} from '@codemirror/autocomplete';
 import { gotoLine, highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { lintKeymap } from '@codemirror/lint';
 import {
@@ -44,6 +53,7 @@ import {
   syntaxTree,
 } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
+import { cleanPaste } from './paste.js';
 
 const languageConf = new Compartment();
 const indentConf = new Compartment();
@@ -57,7 +67,7 @@ const whitespaceConf = new Compartment();
 /** Grammars are imported on first use only (startup stays plain text). */
 const LANGUAGES = {
   py: { label: 'Python', load: () => import('@codemirror/lang-python').then((m) => m.python()) },
-  java: { label: 'Java', load: () => import('@codemirror/lang-java').then((m) => m.java()) },
+  java: { label: 'Java', load: () => import('@codemirror/lang-java').then((m) => [m.java(), m.javaLanguage.data.of({ autocomplete: completeFromList(JAVA_WORDS) })]) },
   json: { label: 'JSON', load: () => import('@codemirror/lang-json').then((m) => m.json()) },
   md: { label: 'Markdown', load: () => import('@codemirror/lang-markdown').then((m) => m.markdown()) },
   js: { label: 'JavaScript', load: () => import('@codemirror/lang-javascript').then((m) => m.javascript()) },
@@ -143,6 +153,60 @@ const highlight = syntaxHighlighting(
 
 /** Word completion from the open document for every language (cheap, local). */
 const wordCompletion = EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]);
+
+/** The Java grammar ships no completion source: keywords, common types and snippets. */
+const JAVA_WORDS = [
+  ...'abstract boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long new package private protected public return short static super switch this throw throws try void while var record null true false'
+    .split(' ')
+    .map((label) => ({ label, type: 'keyword' })),
+  ...'String Integer Double Boolean Character Math System Scanner List ArrayList Map HashMap Set HashSet Arrays Collections Optional Random Object Exception StringBuilder'
+    .split(' ')
+    .map((label) => ({ label, type: 'class' })),
+  snippetCompletion('public static void main(String[] args) {\n\t${}\n}', { label: 'main', detail: 'main method', type: 'snippet' }),
+  snippetCompletion('System.out.println(${});', { label: 'sout', detail: 'System.out.println', type: 'snippet' }),
+  snippetCompletion('for (int ${i} = 0; ${i} < ${n}; ${i}++) {\n\t${}\n}', { label: 'fori', detail: 'for loop', type: 'snippet' }),
+  snippetCompletion('Scanner ${sc} = new Scanner(System.in);', { label: 'scanner', detail: 'read input', type: 'snippet' }),
+];
+
+const CODE_EXTS = new Set(['py', 'java', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'json', 'css', 'html', 'htm']);
+
+/**
+ * Insert clipboard text after cleaning it (see paste.js). Used by the paste event and
+ * the touch "Tempel" key. Multi-cursor pastes keep CodeMirror's own splitting.
+ * @returns {boolean} false when the default paste should run
+ */
+function insertPasted(v, raw) {
+  if (v.state.selection.ranges.length > 1) return false;
+  const code = CODE_EXTS.has(docs.get(activePath)?.ext ?? '');
+  v.dispatch(
+    v.state.changeByRange((range) => {
+      const line = v.state.doc.lineAt(range.from);
+      const atLineStart = !v.state.doc.sliceString(line.from, range.from).trim();
+      const text = cleanPaste(raw, { atLineStart, code });
+      return { changes: { from: range.from, to: range.to, insert: text }, range: EditorSelection.cursor(range.from + text.length) };
+    }),
+    { scrollIntoView: true, userEvent: 'input.paste' },
+  );
+  return true;
+}
+
+const pasteCleaner = EditorView.domEventHandlers({
+  paste(event, v) {
+    const raw = event.clipboardData?.getData('text/plain');
+    if (!raw || !insertPasted(v, raw)) return false;
+    event.preventDefault();
+    return true;
+  },
+});
+
+/** Touch "Tempel" key: some Android keyboards never deliver a paste event. */
+export async function pasteFromClipboard() {
+  if (!view || !activePath) return false;
+  const raw = await navigator.clipboard.readText();
+  if (!raw) return false;
+  view.focus();
+  return insertPasted(view, raw);
+}
 
 /**
  * @typedef {{state: EditorState, savedDoc: import('@codemirror/state').Text, lineEnding: 'lf'|'crlf',
@@ -281,6 +345,8 @@ function createState(content) {
       crosshairCursor(),
       highlightSelectionMatches(),
       keymap.of([
+        // Tab finishes the suggested word ("pri" → print); it only indents when none is open.
+        { key: 'Tab', run: acceptCompletion },
         indentWithTab,
         { key: 'Ctrl-g', run: gotoLine, preventDefault: true },
         ...defaultKeymap,
@@ -290,6 +356,7 @@ function createState(content) {
         ...lintKeymap,
       ]),
       wordCompletion,
+      pasteCleaner,
       languageConf.of([]),
       ...configurable().map(([conf, ext]) => conf.of(ext)),
       theme,
@@ -419,7 +486,7 @@ export function gotoPosition(line, col = 1, { focus = true } = {}) {
   if (focus) view.focus();
 }
 
-const KEY_COMMANDS = { tab: indentMore, undo, redo, left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown };
+const KEY_COMMANDS = { tab: (v) => acceptCompletion(v) || indentMore(v), undo, redo, left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown };
 
 /**
  * Insert text at every cursor (touch symbol bar). `caretBack` moves the caret

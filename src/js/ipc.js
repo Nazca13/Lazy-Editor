@@ -95,6 +95,7 @@ export const ipc = {
 
   // ---- runner.rs ----
   /** @returns {Promise<{language: string, runtimeId: string, command: string, displayLabel: string}>} */
+  runtimeVersions: () => call('runtime_versions'),
   runnerBuildCommand: (filePath, sessionId, task = null) => call('runner_build_command', { filePath, sessionId, task }),
   runnerDetectProject: () => call('runner_detect_project'),
 
