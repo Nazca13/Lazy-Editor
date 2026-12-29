@@ -6,7 +6,7 @@ import * as tabs from './tabs.js';
 import * as editor from './editor.js';
 import * as terminal from './terminal.js';
 import { choose } from './dialog.js';
-import { installRuntime, openRuntimeManager, runtimeInfo, formatBytes } from './runtime-ui.js';
+import { installRuntime, openRuntimeManager, runtimeInfo } from './runtime-ui.js';
 import { showError, showToast } from './toast.js';
 import { ICONS } from '../assets/icons.js';
 import { IS_ANDROID } from './mobile.js';
@@ -151,10 +151,9 @@ async function offerInstall(runtimeId) {
   const hint = SYSTEM_HINT[runtimeId];
   const systemNote = hint ? ` Kamu juga bisa memasangnya dari ${hint}; LazyEditor otomatis memakainya.` : '';
   if (IS_ANDROID && runtimeId === 'python') {
-    const size = info?.archiveSizeBytes ? ` (±${formatBytes(info.archiveSizeBytes)})` : '';
     const choice = await choose({
       title: 'Pasang Python untuk HP',
-      message: `Python ${info?.version ?? ''} jalan langsung di HP lewat WebAssembly. Unduh sekali${size}, setelah itu bisa dipakai offline.`,
+      message: `Python ${info?.version ?? ''} jalan langsung di HP lewat WebAssembly. Unduh sekali, setelah itu bisa dipakai offline.`,
       buttons: [
         { label: 'Batal', value: 'cancel' },
         { label: 'Pasang & Jalankan', value: 'install', primary: true },
@@ -178,10 +177,9 @@ async function offerInstall(runtimeId) {
     });
     return false;
   }
-  const size = info.archiveSizeBytes ? ` (~${formatBytes(info.archiveSizeBytes)})` : '';
   const choice = await choose({
     title: `${name} belum aktif`,
-    message: `${name} belum terpasang. Pasang versi portable${size} sekarang lalu langsung jalankan?${systemNote}`,
+    message: `${name} belum terpasang. Pasang versi portable sekarang lalu langsung jalankan?${systemNote}`,
     buttons: [
       { label: 'Batal', value: 'cancel' },
       { label: 'Runtime Manager', value: 'manager' },

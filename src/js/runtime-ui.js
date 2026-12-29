@@ -140,8 +140,7 @@ function buildCard(rt) {
   const pillSlot = el('span');
   pillSlot.append(statusPill(rt));
   title.append(version, pillSlot);
-  const size = rt.status === 'installed' || soon ? '' : rt.archiveSizeBytes ? ` · unduhan ±${formatBytes(rt.archiveSizeBytes)}` : '';
-  const meta = el('div', 'runtime-card__meta', `${rt.description}${size}`);
+  const meta = el('div', 'runtime-card__meta', rt.description);
   info.append(title, meta);
   card.append(badge, info);
 

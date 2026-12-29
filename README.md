@@ -24,14 +24,13 @@
 
 Pilih perangkatmu, klik, pasang. Tidak perlu setup apa pun.
 
-| Perangkat | Download langsung | 
-|---|---|---|
-| **Windows** 10/11 (64-bit) | [**LazyEditor-windows-x64-setup.exe**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) · [`.msi`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) · gagal pasang WebView2 / tanpa internet: [`offline`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-offline-setup.exe) (±180 MB) |
-| 
-**macOS** 12+ (Intel & Apple Silicon) | [**LazyEditor-macos-universal.dmg**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) | 
-| **Linux** Ubuntu/Debian | [**LazyEditor-linux-amd64.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) · [`.AppImage`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [`.rpm`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) | 
-| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) · HP lama 32-bit: [`armv7`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android-armv7.apk) | 
-| **iPhone / iPad** | Belum tersedia (lihat [FAQ](#-faq)) | |
+| Perangkat | Download langsung |
+|---|---|
+| **Windows** 10/11 (64-bit) | [**LazyEditor-windows-x64-setup.exe**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) · [`.msi`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) · gagal pasang WebView2 / tanpa internet: [`offline`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-offline-setup.exe) |
+| **macOS** 12+ (Intel & Apple Silicon) | [**LazyEditor-macos-universal.dmg**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) |
+| **Linux** Ubuntu/Debian | [**LazyEditor-linux-amd64.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) · [`.AppImage`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [`.rpm`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) |
+| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) · HP lama 32-bit: [`armv7`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android-armv7.apk) |
+| **iPhone / iPad** | Belum tersedia (lihat [FAQ](#-faq)) |
 
 Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/releases).
 
@@ -69,7 +68,7 @@ Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/rel
 2. Buka file-nya. Kalau diminta, izinkan **"Instal dari sumber ini"** untuk browser atau file manager-mu.
 3. Pasang, lalu buka **LazyEditor** dari layar utama.
 
-Di Android kamu bisa menulis kode, mengelola file, mencari, memakai terminal shell Android, semua tema, dan **menekan Run langsung di HP**: Python 3.14 (unduh sekali ±13,5 MB, lalu offline), Java 21 dan JavaScript (bawaan, tanpa unduhan). `input()`/`Scanner` dijawab lewat kolom di panel Run.
+Di Android kamu bisa menulis kode, mengelola file, mencari, memakai terminal shell Android, semua tema, dan **menekan Run langsung di HP**: Python 3.14 (diunduh sekali, lalu offline), Java 21 dan JavaScript (bawaan, tanpa unduhan). `input()`/`Scanner` dijawab lewat kolom di panel Run.
 </details>
 
 ---
@@ -117,7 +116,7 @@ Klik **▾** di samping Run untuk memilih script lain (`npm run build`, `npm tes
 | **Tampilan** | 7 tema dengan transisi halus: One Dark, Aurora, Midnight, Arctic, Mocha, Paper, Sepia. |
 | **Pengaturan** | Font, ukuran, jarak baris, indentasi, word wrap, nomor baris, kurung otomatis, autocomplete, tampilkan spasi, Auto Save + jeda, rapikan spasi saat simpan, terminal, dan lainnya. Ada kotak pencarian. |
 | **HP** | Navigasi bawah, sidebar laci, toolbar simbol kode di atas keyboard (`Tab { } ( ) [ ] " ' ; :` …), dan editor memakai layar penuh saat mengetik. |
-| **Ringan** | Installer ± 5–9 MB, RAM proses utama ± 30 MB, animasi hanya memakai GPU (tanpa blur). |
+| **Ringan** | Installer kecil, RAM proses utama ± 30 MB, animasi hanya memakai GPU (tanpa blur). |
 
 ## ⌨️ Pintasan keyboard
 
