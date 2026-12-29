@@ -17,6 +17,7 @@ import { openSettings, applyDocumentSettings, updateSettings, setTheme, THEMES }
 import { registerCommands, openCommandPalette } from './command-palette.js';
 import { openPicker } from './search-panel.js';
 import { promptDialog, choose } from './dialog.js';
+import { remapProjectPath } from './remap.js';
 import { toggleDrawer, attachGhostResize } from './motion.js';
 import { showError, showToast } from './toast.js';
 import { hydrateIcons, ICONS } from '../assets/icons.js';
@@ -574,6 +575,26 @@ function scheduleSessionSave() {
   sessionTimer = setTimeout(saveSessionNow, 600);
 }
 
+/** With storage access, old private projects were moved: point the saved paths at the new place. */
+async function remapOldProjects(session) {
+  try {
+    const storage = await ipc.storageStatus(); // also performs the move
+    if (!storage.shared) return session;
+    const map = (p) => (typeof p === 'string' ? remapProjectPath(p, storage.root) : p);
+    return {
+      ...session,
+      lastWorkspace: map(session.lastWorkspace),
+      activeTab: map(session.activeTab),
+      openTabs: (session.openTabs ?? []).map(map),
+      recentFolders: (session.recentFolders ?? []).map(map),
+      recentFiles: (session.recentFiles ?? []).map(map),
+    };
+  } catch (err) {
+    showError(err);
+    return session;
+  }
+}
+
 async function hydrate() {
   try {
     store.set('settings', await ipc.settingsGet());
@@ -593,6 +614,7 @@ async function hydrate() {
   } catch (err) {
     console.error('[startup] mode unavailable', err); // normal launch then
   }
+  if (session && IS_ANDROID) session = await remapOldProjects(session);
   if (session) {
     recent.folders = session.recentFolders ?? [];
     recent.files = session.recentFiles ?? [];
@@ -612,6 +634,9 @@ async function hydrate() {
     if (session.lastWorkspace && (await openFolder(session.lastWorkspace, { restoring: true }))) {
       for (const path of session.openTabs) await tabs.openFile(path, undefined, { quiet: true });
       if (session.activeTab) await tabs.openFile(session.activeTab, undefined, { quiet: true });
+    } else if (session.lastWorkspace) {
+      const name = session.lastWorkspace.split(/[\\/]/).filter(Boolean).pop();
+      showToast(`Proyek terakhir "${name}" tidak bisa dibuka (dipindah atau dihapus). Pilih lewat Buka Proyek.`, { type: 'warn' });
     }
     if (session.terminalOpen) terminal.openTerminal();
   }

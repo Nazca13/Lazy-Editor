@@ -2,6 +2,12 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [Belum dirilis]
+
+### Fixed
+- **Android: proyek/file terakhir dibuka tidak bisa dibuka** setelah akses penyimpanan diberikan. Proyek lama dipindah dari folder privat ke `Penyimpanan internal › LazyEditor`, tetapi sesi dan daftar "terakhir dibuka" masih menyimpan path lama. Path itu kini dipetakan ke folder baru saat app dibuka, dan kalau proyek terakhir tetap tidak bisa dibuka muncul pesan (bukan diam saja).
+- Perkiraan ukuran ("±13,5 MB", "~17 MB") dihapus dari README dan dialog; tabel download README dirapikan.
+
 ## [0.2.5] — 2026-12-29
 
 > v0.2.4 tidak pernah dipublikasikan (runner macOS arm64 GitHub kehabisan kapasitas); semua isinya ada di sini.
