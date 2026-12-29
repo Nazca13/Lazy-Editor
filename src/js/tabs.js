@@ -10,6 +10,8 @@ import { moveTabIndicator, pulseEnter } from './motion.js';
 import { ICONS } from '../assets/icons.js';
 import * as backup from './backup.js';
 import { fileIconSvg } from '../assets/file-icons.js';
+import { pushClosed, dropClosed, moveIndex, othersOf, rightOf, dropIndex } from './tab-order.js';
+import { openContextMenu } from './context-menu.js';
 
 /** Phones: focusing pops the soft keyboard and hides the nav, so only a user tap focuses. */
 const focusEditor = () => {
@@ -22,6 +24,8 @@ let untitledCounter = 0;
 let list;
 let indicator;
 let stage;
+/** Real files closed this session, most recent first (Reopen closed tab). */
+let closed = [];
 
 const isUntitled = (path) => path.startsWith('untitled:');
 const baseName = (path) => (isUntitled(path) ? path.slice('untitled:'.length) : path.split(/[\\/]/).pop());
@@ -336,7 +340,7 @@ async function saveAs(path) {
     // The OS dialog pick is the user's consent to write there, even outside the workspace.
     target = (await ipc.registerSingleFile(target)).path;
     // Overwriting another open file: its tab would otherwise share a key with this one.
-    if (target !== path && tabs.some((t) => t.path === target)) await closeTab(target, { force: true });
+    if (target !== path && tabs.some((t) => t.path === target)) await closeTab(target, { force: true, remember: false });
     const res = await ipc.writeFile(target, editor.getContent(path));
     editor.renameDocument(path, res.path);
     const tab = tabs.find((t) => t.path === path);
@@ -356,8 +360,8 @@ async function saveAs(path) {
 
 export const saveActive = () => saveTab(getActivePath());
 
-/** @param {string} path @param {{force?: boolean}} [opts] */
-export async function closeTab(path, { force = false } = {}) {
+/** @param {string} path @param {{force?: boolean, remember?: boolean}} [opts] remember=false for tabs that vanish (deleted, replaced) */
+export async function closeTab(path, { force = false, remember = true } = {}) {
   const index = tabs.findIndex((t) => t.path === path);
   if (index < 0) return true;
   if (!force && editor.isDirty(path)) {
@@ -377,6 +381,7 @@ export async function closeTab(path, { force = false } = {}) {
   if (current < 0) return true;
   path = tabs[current].path;
   tabs.splice(current, 1);
+  if (remember) closed = pushClosed(closed, path);
   if (getActivePath() === path) {
     const neighbour = tabs[Math.min(current, tabs.length - 1)];
     setActive(neighbour ? neighbour.path : null);
@@ -429,11 +434,153 @@ export async function closeAll() {
   return true;
 }
 
-/** Close every tab except the active one (each dirty tab still asks). */
-export async function closeOthers() {
-  const keep = getActivePath();
-  for (const tab of tabs.filter((t) => t.path !== keep)) if (!(await closeTab(tab.path))) return false;
+/** Close tabs one by one; each dirty tab asks, and Cancel stops the rest. @returns {Promise<boolean>} */
+async function closeMany(paths) {
+  for (const path of paths) if (!(await closeTab(path))) return false;
   return true;
+}
+
+/** Close every tab except `keep` (default: the active one). */
+export const closeOthers = (keep = getActivePath()) => closeMany(othersOf(tabs.map((t) => t.path), keep));
+
+/** Close every tab to the right of `path`. */
+export const closeRight = (path) => closeMany(rightOf(tabs.map((t) => t.path), path));
+
+export const canReopen = () => closed.length > 0;
+
+/** Reopen the most recently closed file that still opens; unreadable ones are dropped. */
+export async function reopenClosed() {
+  while (closed.length) {
+    const path = closed[0];
+    closed = dropClosed(closed, path);
+    if (editor.hasDocument(path)) continue;
+    if (await openFile(path, undefined, { quiet: true })) return true;
+  }
+  showToast('Tidak ada tab yang bisa dibuka lagi.', { type: 'warn' });
+  return false;
+}
+
+async function copyPath(path) {
+  try {
+    await navigator.clipboard.writeText(path);
+    showToast('Path disalin.');
+  } catch {
+    showToast('Path tidak bisa disalin.', { type: 'warn' }); // clipboard permission denied: reported to the user here
+  }
+}
+
+function openTabMenu(x, y, path) {
+  const paths = tabs.map((t) => t.path);
+  openContextMenu(x, y, [
+    ['Tutup', () => closeTab(path)],
+    ['Tutup yang lain', () => closeOthers(path), undefined, paths.length < 2],
+    ['Tutup di kanan', () => closeRight(path), undefined, !rightOf(paths, path).length],
+    ['Tutup semua', () => closeMany(paths)],
+    null,
+    ...(isUntitled(path) ? [] : [['Salin path', () => copyPath(path)]]),
+    ['Buka lagi tab yang ditutup', reopenClosed, undefined, !canReopen()],
+  ]);
+}
+
+// ---------- Drag to reorder (pointer events; transform only) ----------
+
+const DRAG_PX = 6;
+const ARM_MS = 300; // touch: press this long before a horizontal move drags instead of scrolling
+const LONG_PRESS_MS = 500; // touch: context menu
+let gesture = null;
+let suppressClickUntil = 0;
+
+function endGesture() {
+  if (!gesture) return;
+  clearTimeout(gesture.armTimer);
+  clearTimeout(gesture.pressTimer);
+  gesture = null;
+}
+
+function startDrag() {
+  const els = [...list.querySelectorAll('.tab')];
+  gesture.els = els;
+  gesture.from = els.indexOf(gesture.el);
+  gesture.to = gesture.from;
+  gesture.rects = els.map((el) => ({ left: el.offsetLeft, width: el.offsetWidth }));
+  gesture.scroll0 = list.scrollLeft;
+  gesture.dragging = true;
+  gesture.el.classList.add('is-dragging');
+  list.classList.add('is-reordering');
+  clearTimeout(gesture.pressTimer);
+}
+
+function moveDrag(e) {
+  const g = gesture;
+  const box = list.getBoundingClientRect();
+  if (e.clientX < box.left + 24) list.scrollLeft -= 12;
+  else if (e.clientX > box.right - 24) list.scrollLeft += 12;
+  const dx = e.clientX - g.x0 + (list.scrollLeft - g.scroll0);
+  g.el.style.transform = `translate3d(${dx}px, 0, 0)`;
+  const w = g.rects[g.from].width;
+  g.to = dropIndex(g.rects, g.from, g.rects[g.from].left + w / 2 + dx);
+  g.els.forEach((el, i) => {
+    if (i === g.from) return;
+    const shift = g.from < g.to && i > g.from && i <= g.to ? -w : g.from > g.to && i >= g.to && i < g.from ? w : 0;
+    el.style.transform = shift ? `translate3d(${shift}px, 0, 0)` : '';
+  });
+}
+
+function finishDrag(commit) {
+  const g = gesture;
+  for (const el of g.els) el.style.transform = '';
+  g.el.classList.remove('is-dragging');
+  list.classList.remove('is-reordering');
+  suppressClickUntil = performance.now() + 400;
+  if (!commit || g.to === g.from) return;
+  const order = moveIndex(tabs, g.from, g.to);
+  tabs.splice(0, tabs.length, ...order);
+  render();
+  setActive(g.el.dataset.path);
+  document.dispatchEvent(new CustomEvent('lazy:tabs:reordered'));
+}
+
+function onPointerDown(e) {
+  const el = e.target.closest('.tab');
+  if (!el || e.target.closest('[data-close]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  endGesture();
+  const touch = e.pointerType !== 'mouse';
+  gesture = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, touch, armed: !touch, dragging: false };
+  if (touch) {
+    gesture.armTimer = setTimeout(() => gesture && (gesture.armed = true), ARM_MS);
+    gesture.pressTimer = setTimeout(() => {
+      if (!gesture || gesture.dragging) return;
+      suppressClickUntil = performance.now() + 800;
+      openTabMenu(gesture.x0, gesture.y0, el.dataset.path);
+      endGesture();
+    }, LONG_PRESS_MS);
+  }
+}
+
+function onPointerMove(e) {
+  const g = gesture;
+  if (!g || e.pointerId !== g.id) return;
+  if (g.dragging) {
+    moveDrag(e);
+    return;
+  }
+  const dx = Math.abs(e.clientX - g.x0);
+  const far = dx > DRAG_PX || Math.abs(e.clientY - g.y0) > DRAG_PX;
+  if (!far) return;
+  if (!g.armed) {
+    endGesture(); // moved before the press delay: the strip scrolls instead
+    return;
+  }
+  if (dx <= DRAG_PX) return;
+  startDrag();
+  moveDrag(e);
+}
+
+function onPointerEnd(e) {
+  const g = gesture;
+  if (!g || e.pointerId !== g.id) return;
+  if (g.dragging) finishDrag(e.type === 'pointerup');
+  endGesture();
 }
 
 /** Keep tabs in sync after a rename in the file tree (file or whole folder). */
@@ -452,7 +599,7 @@ export function handleRename(oldPath, newPath) {
 /** Close tabs whose file was deleted (no save prompt: the file is gone). */
 export function handleDelete(path) {
   const gone = tabs.filter((t) => t.path === path || t.path.startsWith(path + '/') || t.path.startsWith(path + '\\'));
-  for (const tab of gone) closeTab(tab.path, { force: true });
+  for (const tab of gone) closeTab(tab.path, { force: true, remember: false });
 }
 
 export function initTabs() {
@@ -476,12 +623,23 @@ export function initTabs() {
   // One delegated listener for every tab (no per-tab handlers).
   list.addEventListener('click', (e) => {
     const tabEl = e.target.closest('.tab');
-    if (!tabEl) return;
+    if (!tabEl || performance.now() < suppressClickUntil) return;
     if (e.target.closest('[data-close]')) closeTab(tabEl.dataset.path);
     else {
       setActive(tabEl.dataset.path);
       focusEditor();
     }
+  });
+  list.addEventListener('pointerdown', onPointerDown);
+  document.addEventListener('pointermove', onPointerMove);
+  document.addEventListener('pointerup', onPointerEnd);
+  document.addEventListener('pointercancel', onPointerEnd);
+  // After the touch press delay a horizontal move drags the tab; before it the strip scrolls normally.
+  list.addEventListener('touchmove', (e) => gesture?.armed && gesture.touch && e.cancelable && e.preventDefault(), { passive: false });
+  list.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    const tabEl = e.target.closest('.tab');
+    if (tabEl && !gesture?.dragging) openTabMenu(e.clientX, e.clientY, tabEl.dataset.path);
   });
   list.addEventListener('auxclick', (e) => {
     const tabEl = e.target.closest('.tab');

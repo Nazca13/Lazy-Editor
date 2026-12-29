@@ -135,6 +135,56 @@ await dismissStartupUpdate(page);
   if (!(await page.$('.tab[data-path="/ws/src/App.java"]'))) throw new Error('tab closed despite cancel');
   step('dirty close prompts and Cancel keeps the tab');
 
+  // Tabs: drag reorder (persisted), context menu "Tutup yang lain" (asks for the dirty one), Mod+Shift+T reopen
+  const tabOrder = () => page.$$eval('#tab-list .tab', (els) => els.map((el) => el.dataset.path));
+  await page.click('.file-tree__row[data-path="/ws/notes.md"]');
+  await page.waitForSelector('.tab.is-active[data-path="/ws/notes.md"]');
+  const before3 = await tabOrder();
+  if (before3.join() !== '/ws/main.py,/ws/src/App.java,/ws/notes.md') throw new Error(`unexpected tab order ${before3}`);
+  const tabBox = async (p) => page.locator(`.tab[data-path="${p}"]`).boundingBox();
+  const from = await tabBox('/ws/notes.md');
+  const target = await tabBox('/ws/main.py');
+  await page.mouse.move(from.x + 20, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x - 40, from.y + from.height / 2, { steps: 6 });
+  await page.mouse.move(target.x + 10, from.y + from.height / 2, { steps: 8 });
+  const dragTransform = await page.$eval('.tab.is-dragging', (el) => el.style.transform);
+  if (!dragTransform.includes('translate3d')) throw new Error('dragged tab does not follow the pointer via transform');
+  await page.mouse.up();
+  await page.waitForFunction(() => document.querySelector('#tab-list .tab')?.dataset.path === '/ws/notes.md');
+  const after3 = await tabOrder();
+  if (after3.join() !== '/ws/notes.md,/ws/main.py,/ws/src/App.java') throw new Error(`drag order ${after3}`);
+  await page.waitForFunction(() => {
+    const saves = window.__calls.filter(([c]) => c === 'session_save');
+    return saves.length && saves.at(-1)[1].session.openTabs.join() === '/ws/notes.md,/ws/main.py,/ws/src/App.java';
+  }, null, { timeout: 5000 });
+  step('drag a tab to the front: DOM order changes and the next session_save has the new order');
+
+  await page.click('.tab[data-path="/ws/notes.md"]', { button: 'right' });
+  await page.waitForSelector('.context-menu button:has-text("Salin path")');
+  await shot('03b-tab-menu');
+  await page.click('.context-menu button:has-text("Tutup yang lain")');
+  await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Perubahan belum disimpan")');
+  await page.click('.modal-scrim.is-open button:has-text("Jangan Simpan")');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-list .tab').length === 1);
+  if ((await tabOrder()).join() !== '/ws/notes.md') throw new Error('Tutup yang lain should leave only the clicked tab');
+  step('tab menu: "Tutup yang lain" asks for the dirty tab, then leaves one tab');
+
+  await page.keyboard.press('Meta+Shift+t');
+  await page.waitForSelector('.tab[data-path="/ws/src/App.java"]');
+  await page.keyboard.press('Meta+Shift+t');
+  await page.waitForSelector('.tab[data-path="/ws/main.py"]');
+  if (await page.$('.tab.is-dirty')) throw new Error('reopened tab must show the disk content, not the discarded edit');
+  step('Mod+Shift+T reopens closed tabs (most recent first), discarded edits stay discarded');
+  await page.click('.tab[data-path="/ws/notes.md"]', { button: 'right' });
+  await page.click('.context-menu button:has-text("Tutup di kanan")');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-list .tab').length === 1);
+  await page.keyboard.press('Meta+Shift+t');
+  await page.keyboard.press('Meta+Shift+t');
+  await page.waitForSelector('.tab[data-path="/ws/src/App.java"]');
+  await page.waitForSelector('.tab[data-path="/ws/main.py"]');
+  step('tab menu: "Tutup di kanan", then reopen from history');
+
   // Run python: runtime missing → install prompt → install → run
   await page.click('.tab[data-path="/ws/main.py"]');
   await page.keyboard.press('F5');
@@ -564,10 +614,18 @@ await dismissStartupUpdate(mp);
   await mp.click('#app-menu-btn');
   await mp.waitForSelector('.app-menu .app-menu__item:has-text("Simpan Semua")');
   if (await mp.$('.app-menu__item:has-text("Jendela Baru")')) throw new Error('phones must not offer New Window');
+  await mp.waitForSelector('.app-menu__item:has-text("Buka Lagi Tab yang Ditutup")');
   await mp.screenshot({ path: path.join(OUT, 'p5-phone-menu.png') });
   await mp.click('.app-menu__item:has-text("Auto Save")');
   await mp.waitForFunction(() => document.getElementById('status-autosave').textContent === 'Auto Save');
   step('phone: in-app File menu (no New Window on phones), Auto Save toggle');
+  await mp.evaluate(() => document.querySelector('#tab-list .tab').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 })));
+  await mp.waitForSelector('.context-menu button:has-text("Tutup di kanan")');
+  const menuInside = await mp.$eval('.context-menu', (el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  if (!menuInside) throw new Error('tab menu overflows the phone screen');
+  await mp.keyboard.press('Escape');
+  await mp.waitForFunction(() => !document.querySelector('.context-menu'));
+  step('phone: tab context menu opens (long press equivalent) and fits the screen');
 
   // Open Folder on Android = project picker; it must never seed the sample (hello.py).
   await mp.evaluate(() => { window.__samples = 0; });

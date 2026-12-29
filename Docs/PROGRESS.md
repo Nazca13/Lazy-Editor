@@ -207,6 +207,12 @@
 - [x] Hot exit: `backup.js` (murni, storage disuntikkan, batas 2 MB, buang tertua) + `localStorage` satu kunci; buffer Untitled dan file asli dirty (hanya bila Auto Save mati, dipulihkan hanya bila isi disk belum berubah) dipulihkan saat start dengan toast. Cadangan hilang saat disimpan/ditutup/dibuang.
 - [~] Belum diuji di HP asli (dimatikan OS saat latar belakang). Dua jendela desktop berbagi satu kunci localStorage.
 
+### 2026-12-29 (lanjutan) — v0.2.8 fase 3: tab seperti editor sungguhan (agent: Claude Code)
+- [x] Buka lagi tab yang ditutup: `Mod+Shift+T`, palet "Tab: Buka lagi tab yang ditutup", menu File (macOS native `reopen-tab` dan menu dalam app/HP). Riwayat 10 file asli terakhir (`tab-order.js`, murni + `tests/js/tab-order.test.js`); file yang sudah hilang dilewati; tab yang hilang karena file dihapus/ditimpa tidak dicatat.
+- [x] Menu konteks tab (klik kanan / tekan lama 500 ms di layar sentuh): Tutup, Tutup yang lain, Tutup di kanan, Tutup semua, Salin path, Buka lagi tab yang ditutup. Tab kotor ditanya satu per satu, Batal menghentikan sisanya. Menu dibagi dengan file tree lewat `context-menu.js`.
+- [x] Urutkan tab dengan drag (pointer events, hanya `transform`); di layar sentuh drag aktif setelah tekan 300 ms lalu geser horizontal, geser cepat tetap menggulung strip. Urutan baru ikut tersimpan di sesi (`lazy:tabs:reordered`).
+- [~] Tekan-lama dan drag sentuh belum diuji di HP asli (E2E desktop memakai mouse dan event `contextmenu`).
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|

@@ -326,6 +326,7 @@ function showAppMenu() {
     'sep',
     { id: 'revert-file', label: 'Kembalikan File', disabled: !hasTab },
     { id: 'close-tab', label: 'Tutup Editor', keys: `${MOD}W`, disabled: !hasTab },
+    { id: 'reopen-tab', label: 'Buka Lagi Tab yang Ditutup', keys: `${sh}T`, disabled: !tabs.canReopen() },
     { id: 'close-folder', label: 'Tutup Folder', disabled: !hasWs },
     desktop && { id: 'close-window', label: 'Tutup Jendela', keys: `${sh}W` },
     'sep',
@@ -718,6 +719,7 @@ const menuActions = {
   'auto-save': toggleAutoSave,
   'revert-file': () => tabs.revertActive(),
   'close-tab': () => tabs.closeActive(),
+  'reopen-tab': () => tabs.reopenClosed(),
   'close-folder': closeFolder,
   'close-window': closeWindow,
   settings: openSettings,
@@ -772,6 +774,7 @@ function onKeydown(e) {
   if (e.shiftKey) {
     const shiftCombos = {
       s: menuActions['save-as'],
+      t: menuActions['reopen-tab'],
       n: menuActions['new-window'],
       o: openSingleFile,
       w: menuActions['close-window'],
@@ -843,6 +846,7 @@ function registerPaletteCommands() {
     { id: 'new-folder', title: 'File: Folder Baru', run: () => tree.createEntry(true) },
     { id: 'save', title: 'File: Simpan', keys: `${MOD}S`, run: () => tabs.saveActive() },
     { id: 'close-tab', title: 'File: Tutup Tab', keys: `${MOD}W`, run: () => tabs.closeActive() },
+    { id: 'reopen-tab', title: 'Tab: Buka lagi tab yang ditutup', keys: `${sh}T`, run: () => tabs.reopenClosed() },
     { id: 'close-others', title: 'File: Tutup Tab Lain', run: () => tabs.closeOthers() },
     { id: 'close-all', title: 'File: Tutup Semua Tab', run: () => tabs.closeAll() },
     { id: 'quick-open', title: 'Go: Cari File', keys: `${MOD}P`, run: () => search.openQuickOpen() },
@@ -943,6 +947,7 @@ function init() {
   store.subscribe('installedRuntimes', updateRuntimeIndicators);
   document.addEventListener('lazy:tab:dirty', updateBreadcrumb);
   document.addEventListener('lazy:terminal:toggle', scheduleSessionSave);
+document.addEventListener('lazy:tabs:reordered', scheduleSessionSave);
   document.addEventListener('lazy:layout:changed', () => {
     layout.terminalHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--terminal-h'), 10) || 230;
     scheduleSessionSave();

@@ -83,6 +83,7 @@ fn install_macos_menu(app: &mut tauri::App, auto_save: bool) -> tauri::Result<()
             &sep()?,
             &item("revert-file", "Revert File", None)?,
             &item("close-tab", "Close Editor", Some("CmdOrCtrl+W"))?,
+            &item("reopen-tab", "Reopen Closed Editor", Some("CmdOrCtrl+Shift+T"))?,
             &item("close-folder", "Close Folder", None)?,
             &item("close-window", "Close Window", Some("CmdOrCtrl+Shift+W"))?,
         ],

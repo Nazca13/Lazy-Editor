@@ -608,6 +608,26 @@
   }
 }
 
+/* Reordering: the dragged tab follows the pointer, the others slide aside (transform only). */
+.tab {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tab-bar__scroll.is-reordering .tab {
+  transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.tab-bar__scroll.is-reordering .tab.is-dragging {
+  position: relative;
+  z-index: 2;
+  opacity: 0.9;
+  background-color: var(--bg-elevated);
+  transition: none;
+  cursor: grabbing;
+}
+
 .tab.is-active {
   background-color: var(--bg-editor);
   color: var(--text-primary);
@@ -1331,6 +1351,11 @@
     background-color: var(--accent);
     color: var(--accent-ink);
   }
+}
+
+.context-menu__item:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .context-menu__item--danger {

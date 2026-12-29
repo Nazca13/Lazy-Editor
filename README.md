@@ -132,6 +132,7 @@ Klik **▾** di samping Run untuk memilih script lain (`npm run build`, `npm tes
 | `Mod+S` | Simpan | `Mod+Shift+S` | Simpan sebagai |
 | `Mod+Alt+S` | Simpan semua | `Mod+W` | Tutup editor |
 | `Mod+Shift+W` | Tutup jendela | `Ctrl+Tab` | Tab berikutnya |
+| `Mod+Shift+T` | Buka lagi tab yang ditutup | | |
 | `Mod+Shift+E` | Explorer | `Mod+Shift+F` | Cari di proyek |
 | `Mod+Shift+M` | Problems | `Mod+Shift+U` | Output |
 | `Mod+J` | Terminal | `Mod+B` | Sidebar |

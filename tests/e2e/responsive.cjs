@@ -27,7 +27,7 @@ const overflow = () => {
   const vw = document.documentElement.clientWidth;
   const bad = [];
   if (document.documentElement.scrollWidth > vw + 1) bad.push(`page scrollWidth ${document.documentElement.scrollWidth} > ${vw}`);
-  const sel = '.modal-dialog, .app-menu, .toast-item, .picker, .titlebar, .activitybar, .statusbar, .run-input, .welcome__inner, .panel-terminal';
+  const sel = '.modal-dialog, .app-menu, .toast-item, .picker, .titlebar, .activitybar, .statusbar, .run-input, .context-menu, .welcome__inner, .panel-terminal';
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect();
     if (!r.width || getComputedStyle(el).visibility === 'hidden') continue;
@@ -59,6 +59,11 @@ const overflow = () => {
     await page.waitForSelector('.tab.is-active');
     await page.click('.cm-content');
     await check('editor');
+
+    await page.click('.tab.is-active', { button: 'right' });
+    await page.waitForSelector('.context-menu');
+    await check('tab-menu');
+    await page.keyboard.press('Escape');
 
     await page.click('#run-btn');
     await page.waitForSelector('.modal-scrim.is-open');

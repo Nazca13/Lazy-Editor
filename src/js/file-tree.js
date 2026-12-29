@@ -6,13 +6,13 @@ import { confirmDialog, promptDialog } from './dialog.js';
 import { showError, showToast } from './toast.js';
 import { ICONS } from '../assets/icons.js';
 import { fileIconSvg } from '../assets/file-icons.js';
+import { openContextMenu } from './context-menu.js';
 
 const STAGGER_LIMIT = 25;
 let treeEl;
 /** Expanded folder paths (survive refresh). */
 const expanded = new Set();
 let selectedPath = null;
-let menuEl = null;
 
 const parentOf = (path) => path.slice(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')));
 const rowFor = (path) => treeEl.querySelector(`.file-tree__row[data-path="${CSS.escape(path)}"]`);
@@ -237,13 +237,7 @@ async function deleteEntry(path, isDir) {
   }
 }
 
-function closeMenu() {
-  menuEl?.remove();
-  menuEl = null;
-}
-
 function openMenu(x, y, row) {
-  closeMenu();
   const isDir = Boolean(row?.dataset.dir);
   const path = row?.dataset.path;
   const items = [
@@ -253,31 +247,7 @@ function openMenu(x, y, row) {
   if (row) {
     items.push(null, ['Ganti Nama', () => renameEntry(path)], ['Hapus', () => deleteEntry(path, isDir), 'danger']);
   }
-  menuEl = document.createElement('div');
-  menuEl.className = 'context-menu';
-  menuEl.setAttribute('role', 'menu');
-  for (const item of items) {
-    if (!item) {
-      const s = document.createElement('div');
-      s.className = 'context-menu__sep';
-      menuEl.append(s);
-      continue;
-    }
-    const [label, run, kind] = item;
-    const b = document.createElement('button');
-    b.className = `context-menu__item${kind === 'danger' ? ' context-menu__item--danger' : ''}`;
-    b.textContent = label;
-    b.addEventListener('click', () => {
-      closeMenu();
-      run();
-    });
-    menuEl.append(b);
-  }
-  document.body.append(menuEl);
-  const { width, height } = menuEl.getBoundingClientRect();
-  const left = Math.min(x, window.innerWidth - width - 4);
-  const top = Math.max(4, Math.min(y, window.innerHeight - height - 4));
-  menuEl.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+  openContextMenu(x, y, items);
 }
 
 /** File > Close Folder: back to the empty explorer. */
@@ -342,10 +312,6 @@ export function initFileTree() {
     else if (e.key === 'F2') renameEntry(row.dataset.path);
     else if (e.key === 'Delete' || (e.key === 'Backspace' && e.metaKey)) deleteEntry(row.dataset.path, Boolean(row.dataset.dir));
   });
-  document.addEventListener('pointerdown', (e) => {
-    if (menuEl && !menuEl.contains(e.target)) closeMenu();
-  });
-  window.addEventListener('blur', closeMenu);
   store.subscribe('activePath', (path) => {
     treeEl.querySelector('.file-tree__row.is-active')?.classList.remove('is-active');
     if (path) rowFor(path)?.classList.add('is-active');
