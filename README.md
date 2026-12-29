@@ -24,13 +24,13 @@
 
 Pilih perangkatmu, klik, pasang. Tidak perlu setup apa pun.
 
-| Perangkat | Download langsung |
-|---|---|
-| **Windows** 10/11 (64-bit) | [**LazyEditor-windows-x64-setup.exe**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) · [`.msi`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) · gagal pasang WebView2 / tanpa internet: [`offline`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-offline-setup.exe) |
-| **macOS** 12+ (Intel & Apple Silicon) | [**LazyEditor-macos-universal.dmg**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) |
-| **Linux** Ubuntu/Debian | [**LazyEditor-linux-amd64.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) · [`.AppImage`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [`.rpm`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) |
-| **Android** 7.0+ | [**LazyEditor-android.apk**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) · HP lama 32-bit: [`armv7`](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android-armv7.apk) |
-| **iPhone / iPad** | Belum tersedia (lihat [FAQ](#-faq)) |
+| Perangkat | Unduh | Pilihan lain |
+|---|---|---|
+| 🪟 **Windows** 10/11 (64-bit) | [**Installer (.exe)**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-setup.exe) | [.msi](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64.msi) · [offline (WebView2 sudah termasuk)](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-windows-x64-offline-setup.exe) |
+| 🍎 **macOS** 12+ (Intel & Apple Silicon) | [**Disk image (.dmg)**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-macos-universal.dmg) | — |
+| 🐧 **Linux** (Ubuntu, Debian, Fedora, …) | [**.deb**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-amd64.deb) | [.AppImage](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.AppImage) · [.rpm](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-linux-x86_64.rpm) |
+| 🤖 **Android** 7.0+ | [**APK (HP 64-bit)**](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android.apk) | [HP lama 32-bit](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android-armv7.apk) · [emulator x86_64](https://github.com/Nazca13/Lazy-Editor/releases/latest/download/LazyEditor-android-x86_64.apk) |
+| 📱 **iPhone / iPad** | Belum tersedia | Lihat [FAQ](#-faq) |
 
 Semua versi ada di halaman [Releases](https://github.com/Nazca13/Lazy-Editor/releases).
 
