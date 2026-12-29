@@ -1,7 +1,7 @@
 # Progress Tracker — LazyEditor
 
-**Target Aktif:** Fase 1 — MVP Desktop (`v0.1.0-alpha`)  
-**Status Saat Ini:** Kode Sprint 1–5 terimplementasi & lolos verifikasi otomatis → menunggu QA manual GUI + hosting artefak runtime
+**Target Aktif:** `v0.2.8` (manifest sudah dinaikkan ke `0.2.8`, siap di-tag & rilis)  
+**Status Saat Ini:** Kode `v0.2.8` fase 1–3 + polish tab/paste/import selesai & terverifikasi (JS unit test + build) → menunggu tag/push & QA perangkat asli (HP Android & desktop)
 
 > Tandai `[x]` hanya jika fitur telah selesai **dan** lolos verifikasi minimal di `TESTING_AND_QA.md`.
 > Legenda: `[x]` selesai & terverifikasi (test/build) • `[~]` kode selesai, menunggu QA manual GUI / perangkat • `[ ]` belum.
@@ -52,10 +52,10 @@
   - [x] Verifikasi integritas **SHA-256** (`sha2`; hex encode manual tanpa crate `hex`)
   - [x] Safe `.tar.zst` extraction di `spawn_blocking` (Tar Slip protection + `chmod +x` di Unix)
   - [~] Uninstall runtime & hitung ruang disk yang dibebaskan
-- [ ] Siapkan paket host rilis pertama di GitHub Releases (`Nazca13/lazy-editor-runtimes`):
-  - [ ] Python Portable `.tar.zst` (macOS Intel/ARM64 & Windows x64) + SHA-256
-  - [ ] Java OpenJDK 21 `jlink` slim `.tar.zst` (termasuk `jdk.compiler`!) + SHA-256
-  - [ ] Publish `runtime-manifest.json`
+- [x] ~~Siapkan paket host rilis pertama di GitHub Releases (`Nazca13/lazy-editor-runtimes`):~~ *(diganti manifest bawaan dari build resmi `.tar.gz`/`.zip` di `runtime_mgr.rs`; repo terpisah tidak diperlukan)*
+  - [x] ~~Python Portable `.tar.zst` (macOS Intel/ARM64 & Windows x64) + SHA-256~~ *(memakai `python-build-standalone` `.tar.gz` resmi)*
+  - [x] ~~Java OpenJDK 21 `jlink` slim `.tar.zst` (termasuk `jdk.compiler`!) + SHA-256~~ *(memakai Eclipse Temurin JDK 21 `.tar.gz`/`.zip` resmi)*
+  - [x] ~~Publish `runtime-manifest.json`~~ *(manifest bawaan `builtin-2026.12`; `LAZYEDITOR_MANIFEST_URL` opsional untuk override)*
 - [~] Implementasi `src/js/runtime-ui.js` dengan progress bar `scaleX` 60fps
 - [~] Implementasi `runner.rs` & `runner-ui.js`:
   - [x] Deteksi `.py` & `.java` + auto-save on run
@@ -74,9 +74,10 @@
 ---
 
 ## Fase 2 — Android (`v0.2.0` / `v0.3.0`)
-- [ ] `npx tauri android init` & konfigurasi NDK/Gradle
-- [ ] Adaptasi UI sentuh (toolbar simbol coding di atas soft keyboard: `{} () [] ; : = -> Tab`)
-- [ ] Integrasi runtime ringan Pyodide WASM untuk eksekusi offline cepat
+- [x] `npx tauri android init` & konfigurasi NDK/Gradle
+- [x] Adaptasi UI sentuh (toolbar simbol coding di atas soft keyboard: `{} () [] ; : = -> Tab`)
+- [x] Integrasi runtime ringan Pyodide WASM untuk eksekusi offline cepat
+- [x] Integrasi Java 21 (ECJ 3.38 + D8 di ART `dalvikvm`) & JavaScript bawaan app (Web Worker)
 - [ ] R&D integrasi userland/PRoot (mirip pendekatan Termux) untuk Python/Java native + shell Android
 - [ ] Uji performa pada HP Android RAM 3–4 GB
 
@@ -212,6 +213,7 @@
 - [x] Menu konteks tab (klik kanan / tekan lama 500 ms di layar sentuh): Tutup, Tutup yang lain, Tutup di kanan, Tutup semua, Salin path, Buka lagi tab yang ditutup. Tab kotor ditanya satu per satu, Batal menghentikan sisanya. Menu dibagi dengan file tree lewat `context-menu.js`.
 - [x] Urutkan tab dengan drag (pointer events, hanya `transform`); di layar sentuh drag aktif setelah tekan 300 ms lalu geser horizontal, geser cepat tetap menggulung strip. Urutan baru ikut tersimpan di sesi (`lazy:tabs:reordered`).
 - [~] Tekan-lama dan drag sentuh belum diuji di HP asli (E2E desktop memakai mouse dan event `contextmenu`).
+- [x] Polish tab/paste/import: `paste.js` (pertahankan ZWJ/ZWNJ + hapus soft hyphen `\u00AD`), `tabs.js` (drag `window` listeners, `Escape` cancel, `swallowClickUntil`/`suppressContextUntil`, `reopenClosed` pakai path aktif), `main.js` (import statis `clearRunProblems`, rapikan indentasi, perintah `close-right`), unit test & assertion E2E `smoke.cjs`. Manifest (`package.json`, `tauri.conf.json`, `Cargo.toml`) dinaikkan ke `0.2.8`.
 
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |

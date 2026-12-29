@@ -175,15 +175,58 @@ await dismissStartupUpdate(page);
   await page.keyboard.press('Meta+Shift+t');
   await page.waitForSelector('.tab[data-path="/ws/main.py"]');
   if (await page.$('.tab.is-dirty')) throw new Error('reopened tab must show the disk content, not the discarded edit');
-  step('Mod+Shift+T reopens closed tabs (most recent first), discarded edits stay discarded');
+  if ((await tabOrder()).join() !== '/ws/notes.md,/ws/main.py,/ws/src/App.java') throw new Error(`reopen after Tutup yang lain changed order: ${await tabOrder()}`);
+  step('Mod+Shift+T reopens closed tabs (most recent first, original order), discarded edits stay discarded');
   await page.click('.tab[data-path="/ws/notes.md"]', { button: 'right' });
   await page.click('.context-menu button:has-text("Tutup di kanan")');
   await page.waitForFunction(() => document.querySelectorAll('#tab-list .tab').length === 1);
   await page.keyboard.press('Meta+Shift+t');
-  await page.keyboard.press('Meta+Shift+t');
   await page.waitForSelector('.tab[data-path="/ws/src/App.java"]');
+  await page.keyboard.press('Meta+Shift+t');
   await page.waitForSelector('.tab[data-path="/ws/main.py"]');
-  step('tab menu: "Tutup di kanan", then reopen from history');
+  if ((await tabOrder()).join() !== '/ws/notes.md,/ws/main.py,/ws/src/App.java') throw new Error(`reopen after Tutup di kanan changed order: ${await tabOrder()}`);
+  step('tab menu: "Tutup di kanan", then reopen from history restores original order');
+
+  // Closing and reopening a middle tab puts it back at its original index.
+  await page.click('.tab[data-path="/ws/main.py"]');
+  await page.keyboard.press('Meta+w');
+  await page.waitForFunction(() => document.querySelectorAll('#tab-list .tab').length === 2);
+  if ((await tabOrder()).join() !== '/ws/notes.md,/ws/src/App.java') throw new Error(`after closing middle tab: ${await tabOrder()}`);
+  await page.keyboard.press('Meta+Shift+t');
+  await page.waitForSelector('.tab[data-path="/ws/main.py"]');
+  const reopenedMid = await tabOrder();
+  if (reopenedMid.join() !== '/ws/notes.md,/ws/main.py,/ws/src/App.java') throw new Error(`middle tab reopened out of place: ${reopenedMid}`);
+  step('closing and reopening a middle tab returns it to its original index');
+
+  // Escape while dragging an inactive tab clears drag visuals, keeps order, and swallows the release click.
+  const activeBeforeEsc = await page.$eval('#tab-list .tab.is-active', (el) => el.dataset.path);
+  if (activeBeforeEsc === '/ws/src/App.java') throw new Error('expected /ws/src/App.java to be inactive before Esc drag test');
+  const dragFrom = await tabBox('/ws/src/App.java');
+  const dragTo = await tabBox('/ws/notes.md');
+  await page.mouse.move(dragFrom.x + 20, dragFrom.y + dragFrom.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(dragFrom.x - 40, dragFrom.y + dragFrom.height / 2, { steps: 6 });
+  await page.mouse.move(dragTo.x + 10, dragFrom.y + dragFrom.height / 2, { steps: 8 });
+  await page.waitForSelector('.tab.is-dragging[data-path="/ws/src/App.java"]');
+  await page.keyboard.press('Escape');
+  const afterEscState = await page.evaluate(() => ({
+    dragging: !!document.querySelector('.tab.is-dragging'),
+    reordering: document.getElementById('tab-list').classList.contains('is-reordering'),
+    transforms: [...document.querySelectorAll('#tab-list .tab')].map((el) => el.style.transform).filter(Boolean),
+  }));
+  if (afterEscState.dragging || afterEscState.reordering || afterEscState.transforms.length) {
+    throw new Error(`Esc did not clear drag state: ${JSON.stringify(afterEscState)}`);
+  }
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  if ((await tabOrder()).join() !== '/ws/notes.md,/ws/main.py,/ws/src/App.java') {
+    throw new Error(`Esc drag changed tab order: ${await tabOrder()}`);
+  }
+  const activeAfterEsc = await page.$eval('#tab-list .tab.is-active', (el) => el.dataset.path);
+  if (activeAfterEsc !== activeBeforeEsc) {
+    throw new Error(`Esc drag release leaked a click and changed active tab from ${activeBeforeEsc} to ${activeAfterEsc}`);
+  }
+  step('Esc during inactive tab drag clears classes/transforms, keeps order, and swallows release click');
 
   // Run python: runtime missing → install prompt → install → run
   await page.click('.tab[data-path="/ws/main.py"]');
@@ -519,6 +562,27 @@ await dismissStartupUpdate(mp);
   await mp.keyboard.press('Control+w');
   await mp.click('.modal-scrim.is-open button:has-text("Jangan Simpan")');
   await mp.waitForSelector('.tab.is-active[data-path="/ws/main.py"]');
+  // Paste into a .py file (code: true): strip invisible chars (keep ZWJ/ZWNJ), convert smart quotes.
+  await mp.click('.cm-content');
+  await mp.keyboard.press('Control+End');
+  await mp.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', '\n\u200B\u2060\uFEFF\u00ADprint(\u201Chi \u{1F468}\u200D\u{1F4BB}\u200C\u201D, \u2018ok\u2019)');
+    document.querySelector('.cm-content').dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  const expectedPyPaste = 'print("hi \u{1F468}\u200D\u{1F4BB}\u200C", \'ok\')';
+  const pastedPy = await mp.evaluate(() => {
+    const doc = document.querySelector('.cm-content')?.cmView?.view?.state.doc;
+    if (!doc) throw new Error('CodeMirror view not found on .cm-content');
+    return doc.toString().split('\n').at(-1);
+  });
+  if (pastedPy !== expectedPyPaste) throw new Error(`code paste not cleaned: ${JSON.stringify(pastedPy)} !== ${JSON.stringify(expectedPyPaste)}`);
+  await mp.click('.keybar__key[aria-label="Urungkan"]');
+  await mp.waitForFunction(() => {
+    const doc = document.querySelector('.cm-content')?.cmView?.view?.state.doc;
+    return doc && !doc.toString().includes('ok') && doc.toString().endsWith('(x)');
+  });
+  step('phone: .py paste strips ZWSP/WJ/BOM/soft-hyphen, keeps ZWJ/ZWNJ, converts smart quotes');
   await mp.click('#tab-list .tab.is-active'); // blur the editor
   await mp.$eval('.cm-content', (el) => el.blur());
   await mp.waitForFunction(() => document.querySelector('.activitybar').getBoundingClientRect().height > 0);

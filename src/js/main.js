@@ -25,7 +25,7 @@ import { fileIconSvg } from '../assets/file-icons.js';
 import { initMobile, IS_ANDROID, isPhoneLayout } from './mobile.js';
 import { openAppMenu } from './menu.js';
 import { APP_VERSION, openAbout, checkForUpdates, startUpdate, setBeforeRestart } from './about.js';
-import { initProblems } from './problems.js';
+import { initProblems, clearRunProblems } from './problems.js';
 import * as output from './output.js';
 import * as runConsole from './run-console.js';
 
@@ -689,7 +689,7 @@ const actions = {
   'show-problems': () => terminal.showPanelView('problems'),
   'clear-output': () => output.clearOutput(),
   'clear-run': () => runConsole.clear(),
-  'clear-problems': () => import('./problems.js').then((m) => m.clearRunProblems()),
+  'clear-problems': () => clearRunProblems(),
   'close-panel': () => terminal.closePanel(),
   'quick-open': () => search.openQuickOpen(),
   'new-untitled': () => tabs.newUntitled(),
@@ -848,6 +848,7 @@ function registerPaletteCommands() {
     { id: 'close-tab', title: 'File: Tutup Tab', keys: `${MOD}W`, run: () => tabs.closeActive() },
     { id: 'reopen-tab', title: 'Tab: Buka lagi tab yang ditutup', keys: `${sh}T`, run: () => tabs.reopenClosed() },
     { id: 'close-others', title: 'File: Tutup Tab Lain', run: () => tabs.closeOthers() },
+    { id: 'close-right', title: 'File: Tutup Tab di Kanan', run: () => tabs.closeRight(tabs.getActivePath()) },
     { id: 'close-all', title: 'File: Tutup Semua Tab', run: () => tabs.closeAll() },
     { id: 'quick-open', title: 'Go: Cari File', keys: `${MOD}P`, run: () => search.openQuickOpen() },
     { id: 'goto-line', title: 'Go: Pergi ke Baris', keys: 'Ctrl+G', run: () => editor.promptGotoLine() },
@@ -947,7 +948,7 @@ function init() {
   store.subscribe('installedRuntimes', updateRuntimeIndicators);
   document.addEventListener('lazy:tab:dirty', updateBreadcrumb);
   document.addEventListener('lazy:terminal:toggle', scheduleSessionSave);
-document.addEventListener('lazy:tabs:reordered', scheduleSessionSave);
+  document.addEventListener('lazy:tabs:reordered', scheduleSessionSave);
   document.addEventListener('lazy:layout:changed', () => {
     layout.terminalHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--terminal-h'), 10) || 230;
     scheduleSessionSave();
@@ -971,7 +972,7 @@ document.addEventListener('lazy:tabs:reordered', scheduleSessionSave);
   });
 
   initDragDrop();
-setBeforeRestart(prepareQuit);
+  setBeforeRestart(prepareQuit);
   output.initOutput();
   initProblems();
   // Native macOS menu items arrive here with the same ids as the in-app menu.

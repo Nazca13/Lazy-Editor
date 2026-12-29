@@ -10,7 +10,7 @@ import { moveTabIndicator, pulseEnter } from './motion.js';
 import { ICONS } from '../assets/icons.js';
 import * as backup from './backup.js';
 import { fileIconSvg } from '../assets/file-icons.js';
-import { pushClosed, dropClosed, moveIndex, othersOf, rightOf, dropIndex } from './tab-order.js';
+import { pushClosed, dropClosed, moveIndex, othersOf, rightOf, dropIndex, clampIndex } from './tab-order.js';
 import { openContextMenu } from './context-menu.js';
 
 /** Phones: focusing pops the soft keyboard and hides the nav, so only a user tap focuses. */
@@ -24,7 +24,7 @@ let untitledCounter = 0;
 let list;
 let indicator;
 let stage;
-/** Real files closed this session, most recent first (Reopen closed tab). */
+/** Real files closed this session with their tab index, most recent first (Reopen closed tab). */
 let closed = [];
 
 const isUntitled = (path) => path.startsWith('untitled:');
@@ -381,7 +381,7 @@ export async function closeTab(path, { force = false, remember = true } = {}) {
   if (current < 0) return true;
   path = tabs[current].path;
   tabs.splice(current, 1);
-  if (remember) closed = pushClosed(closed, path);
+  if (remember) closed = pushClosed(closed, path, current);
   if (getActivePath() === path) {
     const neighbour = tabs[Math.min(current, tabs.length - 1)];
     setActive(neighbour ? neighbour.path : null);
@@ -451,10 +451,21 @@ export const canReopen = () => closed.length > 0;
 /** Reopen the most recently closed file that still opens; unreadable ones are dropped. */
 export async function reopenClosed() {
   while (closed.length) {
-    const path = closed[0];
+    const { path, index } = closed[0];
     closed = dropClosed(closed, path);
     if (editor.hasDocument(path)) continue;
-    if (await openFile(path, undefined, { quiet: true })) return true;
+    if (await openFile(path, undefined, { quiet: true })) {
+      // openFile may canonicalize symlink paths via ipc.readFile: look up the opened tab path first.
+      const opened = getActivePath() ?? path;
+      const at = tabs.findIndex((t) => t.path === opened);
+      const to = clampIndex(index, tabs.length - 1);
+      if (at >= 0 && at !== to) {
+        tabs.splice(0, tabs.length, ...moveIndex(tabs, at, to));
+        render();
+        document.dispatchEvent(new CustomEvent('lazy:tabs:reordered'));
+      }
+      return true;
+    }
   }
   showToast('Tidak ada tab yang bisa dibuka lagi.', { type: 'warn' });
   return false;
@@ -487,14 +498,28 @@ function openTabMenu(x, y, path) {
 const DRAG_PX = 6;
 const ARM_MS = 300; // touch: press this long before a horizontal move drags instead of scrolling
 const LONG_PRESS_MS = 500; // touch: context menu
+const SWALLOW_CLICK_MS = 500;
+const SUPPRESS_CONTEXT_MS = 800;
 let gesture = null;
-let suppressClickUntil = 0;
+/** Timestamp until which the next click on the tab strip is swallowed (drag, Esc, or long-press). */
+let swallowClickUntil = 0;
+/** Timestamp until which a duplicate browser contextmenu right after touch long-press is ignored. */
+let suppressContextUntil = 0;
+
+function clearDragVisuals(g) {
+  if (!g.els) return;
+  for (const el of g.els) el.style.transform = '';
+  g.el.classList.remove('is-dragging');
+  list.classList.remove('is-reordering');
+}
 
 function endGesture() {
   if (!gesture) return;
-  clearTimeout(gesture.armTimer);
-  clearTimeout(gesture.pressTimer);
+  const g = gesture;
   gesture = null;
+  clearTimeout(g.armTimer);
+  clearTimeout(g.pressTimer);
+  if (g.dragging) clearDragVisuals(g);
 }
 
 function startDrag() {
@@ -526,12 +551,23 @@ function moveDrag(e) {
   });
 }
 
-function finishDrag(commit) {
+/** Esc during a drag: snap back, no reorder. The release that follows still must not click the tab. */
+function onDragKey(e) {
+  if (e.key !== 'Escape' || !gesture?.dragging) return;
+  e.preventDefault();
+  finishDrag(false, true);
+}
+
+function finishDrag(commit, held = false) {
   const g = gesture;
-  for (const el of g.els) el.style.transform = '';
-  g.el.classList.remove('is-dragging');
-  list.classList.remove('is-reordering');
-  suppressClickUntil = performance.now() + 400;
+  swallowClickUntil = performance.now() + SWALLOW_CLICK_MS;
+  clearDragVisuals(g);
+  if (held) {
+    // Button is still held after Esc: keep the gesture until pointerup/pointercancel re-arms the guard.
+    g.dragging = false;
+    g.swallowOnRelease = true;
+    return;
+  }
   if (!commit || g.to === g.from) return;
   const order = moveIndex(tabs, g.from, g.to);
   tabs.splice(0, tabs.length, ...order);
@@ -545,21 +581,25 @@ function onPointerDown(e) {
   if (!el || e.target.closest('[data-close]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
   endGesture();
   const touch = e.pointerType !== 'mouse';
-  gesture = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, touch, armed: !touch, dragging: false };
+  gesture = { el, id: e.pointerId, x0: e.clientX, y0: e.clientY, touch, armed: !touch, dragging: false, swallowOnRelease: false };
   if (touch) {
     gesture.armTimer = setTimeout(() => gesture && (gesture.armed = true), ARM_MS);
     gesture.pressTimer = setTimeout(() => {
-      if (!gesture || gesture.dragging) return;
-      suppressClickUntil = performance.now() + 800;
-      openTabMenu(gesture.x0, gesture.y0, el.dataset.path);
-      endGesture();
+      const g = gesture;
+      if (!g || g.dragging || g.swallowOnRelease) return;
+      swallowClickUntil = performance.now() + SWALLOW_CLICK_MS;
+      suppressContextUntil = performance.now() + SUPPRESS_CONTEXT_MS;
+      clearTimeout(g.armTimer);
+      g.pressTimer = 0;
+      g.swallowOnRelease = true;
+      openTabMenu(g.x0, g.y0, g.el.dataset.path);
     }, LONG_PRESS_MS);
   }
 }
 
 function onPointerMove(e) {
   const g = gesture;
-  if (!g || e.pointerId !== g.id) return;
+  if (!g || e.pointerId !== g.id || g.swallowOnRelease) return;
   if (g.dragging) {
     moveDrag(e);
     return;
@@ -580,6 +620,7 @@ function onPointerEnd(e) {
   const g = gesture;
   if (!g || e.pointerId !== g.id) return;
   if (g.dragging) finishDrag(e.type === 'pointerup');
+  else if (g.swallowOnRelease) swallowClickUntil = performance.now() + SWALLOW_CLICK_MS;
   endGesture();
 }
 
@@ -622,31 +663,46 @@ export function initTabs() {
   });
   // One delegated listener for every tab (no per-tab handlers).
   list.addEventListener('click', (e) => {
+    if (performance.now() < swallowClickUntil) {
+      swallowClickUntil = 0;
+      return;
+    }
     const tabEl = e.target.closest('.tab');
-    if (!tabEl || performance.now() < suppressClickUntil) return;
+    if (!tabEl) return;
     if (e.target.closest('[data-close]')) closeTab(tabEl.dataset.path);
     else {
       setActive(tabEl.dataset.path);
       focusEditor();
     }
   });
+  document.addEventListener('pointerdown', (e) => {
+    if (!gesture || e.pointerId !== gesture.id) swallowClickUntil = 0; // a new press starts clean
+  }, true);
   list.addEventListener('pointerdown', onPointerDown);
-  document.addEventListener('pointermove', onPointerMove);
-  document.addEventListener('pointerup', onPointerEnd);
-  document.addEventListener('pointercancel', onPointerEnd);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerEnd);
+  window.addEventListener('pointercancel', onPointerEnd);
+  document.addEventListener('keydown', onDragKey, true);
   // After the touch press delay a horizontal move drags the tab; before it the strip scrolls normally.
   list.addEventListener('touchmove', (e) => gesture?.armed && gesture.touch && e.cancelable && e.preventDefault(), { passive: false });
   list.addEventListener('contextmenu', (e) => {
     e.preventDefault();
+    if (performance.now() < suppressContextUntil) {
+      suppressContextUntil = 0;
+      return;
+    }
     const tabEl = e.target.closest('.tab');
-    if (tabEl && !gesture?.dragging) openTabMenu(e.clientX, e.clientY, tabEl.dataset.path);
+    if (tabEl && !gesture?.dragging && !gesture?.swallowOnRelease) openTabMenu(e.clientX, e.clientY, tabEl.dataset.path);
   });
   list.addEventListener('auxclick', (e) => {
     const tabEl = e.target.closest('.tab');
     if (tabEl && e.button === 1) closeTab(tabEl.dataset.path);
   });
   window.addEventListener('resize', () => requestAnimationFrame(updateIndicator), { passive: true });
-  window.addEventListener('blur', flushAutoSave);
+  window.addEventListener('blur', () => {
+    endGesture();
+    flushAutoSave();
+  });
   // Android may kill the app right after it is backgrounded: write now, don't wait for the debounce.
   const onHide = () => {
     flushAutoSave();

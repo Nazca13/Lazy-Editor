@@ -1,8 +1,9 @@
 // Clean text pasted from chats, web pages and PDFs before it reaches the editor.
 // Typical damage: a leading space (Python: "unexpected indent"), non-breaking spaces,
 // zero-width characters and curly quotes, all invisible but fatal to compilers.
+// ZWNJ/ZWJ (U+200C/D) are kept: they belong to emoji sequences and Persian/Arabic words.
 
-const INVISIBLE = /[\u200B-\u200D\u2060\uFEFF]/g;
+const INVISIBLE = /[\u00AD\u200B\u2060\uFEFF]/g;
 const NBSP = /[\u00A0\u2007\u202F]/g;
 
 const indentOf = (line) => /^[ \t]*/.exec(line)[0].length;

@@ -23,3 +23,13 @@ test('smart quotes become plain quotes in code only', () => {
   assert.equal(cleanPaste('print(\u201Chalo\u201D, \u2018x\u2019)', { atLineStart: false, code: true }), 'print("halo", \'x\')');
   assert.equal(cleanPaste('\u201Chalo\u201D', { atLineStart: false, code: false }), '\u201Chalo\u201D');
 });
+
+const ch = (...cps) => String.fromCodePoint(...cps);
+
+test('keeps ZWJ/ZWNJ (emoji sequences, Persian) but removes soft hyphen/ZWSP/word joiner/BOM', () => {
+  const family = ch(0x1f468, 0x200d, 0x1f469, 0x200d, 0x1f467);
+  const flag = ch(0x1f3f3, 0xfe0f, 0x200d, 0x1f308);
+  const persian = ch(0x645, 0x6cc, 0x200c, 0x62e, 0x648, 0x627, 0x647, 0x645);
+  for (const s of [family, flag, persian]) assert.equal(cleanPaste(s, { atLineStart: false, code: false }), s);
+  assert.equal(cleanPaste(`a${ch(0x00ad)}b${ch(0x200b)}c${ch(0x2060)}d${ch(0xfeff)}e`, { atLineStart: false, code: false }), 'abcde');
+});

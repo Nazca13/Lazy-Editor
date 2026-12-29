@@ -22,17 +22,17 @@ Peta jalan bertahap agar LazyEditor tetap fokus, cepat rilis, dan tidak terjebak
 ## Fase 2 — Android (`v0.2.0` → `v0.3.0`) [AKTIF]
 **Target OS:** Android 7.0+ (API 24), prioritas ARM64
 
-### Sudah ada (`v0.1.0`)
+### Sudah ada (`v0.1.0`–`v0.2.x`)
 - [x] Proyek Tauri Android (`src-tauri/gen/android`), ikon adaptif, build APK lokal & di CI.
 - [x] UI sentuh: navigasi bawah, sidebar laci + scrim (menutup sendiri saat file dibuka), target sentuh ≥ 32 px, `adjustResize` agar keyboard tidak menutupi editor.
-- [x] Toolbar simbol kode di atas keyboard (`Tab { } ( ) [ ] " ' ; : = < > / _ #`, panah, undo/redo).
-- [x] Workspace di folder aplikasi (`Projects/Contoh`) karena pemilih folder Android memberi URI `content://`.
+- [x] Toolbar simbol kode di atas keyboard (`Tab { } ( ) [ ] " ' ; : = < > / _ #`, panah, undo/redo, serta aksi cepat outdent, komentar, cari, simpan, gandakan/hapus baris).
+- [x] Workspace di folder `Penyimpanan internal › LazyEditor` (dengan izin akses semua file) atau fallback folder aplikasi (`Projects/Contoh`).
 - [x] Terminal memakai shell sistem Android (`/system/bin/sh`).
-- [x] Run menampilkan penjelasan (bukan error) bahwa eksekusi Python/Java/Node di HP belum tersedia.
+- [x] **Run JavaScript** di Web Worker terisolasi (tanpa unduhan tambahan).
+- [x] **Run Python** via Pyodide WASM (unduhan on-demand dari jsDelivr, terverifikasi SHA-256).
+- [x] **Run Java 21** via ECJ 3.38 + D8 di mesin Java bawaan Android (ART `dalvikvm`, dibundel di APK tanpa unduhan).
 
 ### Berikutnya
-- [ ] **Run JavaScript** di Web Worker terisolasi (tanpa unduhan tambahan).
-- [ ] **Run Python** via Pyodide WASM (~7 MB, unduhan on-demand, terverifikasi SHA-256).
 - [ ] **Run Java/Python native** via userland PRoot (pendekatan mirip Termux), opsional.
 - [ ] Impor/ekspor proyek lewat Storage Access Framework (salin dari/ke folder HP).
 - [ ] Uji performa di HP RAM 3–4 GB dan Android 7–15.
@@ -45,7 +45,7 @@ Peta jalan bertahap agar LazyEditor tetap fokus, cepat rilis, dan tidak terjebak
   2. **C / C++** (`tcc` untuk C ultra-ringan / `zig cc` untuk C/C++ penuh)
   3. **Go** (toolchain minimal `.tar.zst`)
 - Opsional **Tree-sitter** di Rust untuk outline simbol/fungsi ultra-cepat tanpa menjalankan LSP berat.
-- Auto-update ringan berbasis Tauri Updater plugin (signed release).
+- [x] Auto-update ringan berbasis `tauri-plugin-updater` (signed release, desktop) dan pemasang APK di dalam app (Android), sejak `v0.2.7`.
 - **Evaluasi ulang item yang ditunda:**
   - **iOS (`.ipa`):** butuh akun Apple Developer ($99/tahun) untuk TestFlight/App Store; `.ipa` tanpa tanda tangan tidak bisa dipasang. Jika demand tinggi, pertimbangkan build terpisah berfokus **WASM (Pyodide) + klien SSH bawaan** ke VPS/laptop pengguna (mengingat batasan App Store & biaya Apple Developer $99/tahun).
   - **Claude Code / AI CLI Integration:** Evaluasi integrasi setelah core editor matang (dengan catatan resmi kompatibilitas minimal macOS 13.0 Ventura untuk installer native Claude Code).

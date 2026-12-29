@@ -2,21 +2,32 @@
 
 export const CLOSED_LIMIT = 10;
 
-/** Most recent first, de-duplicated, capped. Untitled buffers have no file to reopen. @returns {string[]} */
-export function pushClosed(stack, path, limit = CLOSED_LIMIT) {
+/**
+ * Most recent first, de-duplicated, capped. Untitled buffers have no file to reopen.
+ * Each entry remembers the tab index it had, so reopening puts it back in place.
+ * @param {{path: string, index: number}[]} stack
+ * @returns {{path: string, index: number}[]}
+ */
+export function pushClosed(stack, path, index = 0, limit = CLOSED_LIMIT) {
   if (!path || path.startsWith('untitled:')) return stack;
-  return [path, ...stack.filter((p) => p !== path)].slice(0, limit);
+  return [{ path, index }, ...stack.filter((e) => e.path !== path)].slice(0, limit);
 }
 
-/** @returns {string[]} the stack without `path` */
-export const dropClosed = (stack, path) => stack.filter((p) => p !== path);
+/** @returns {{path: string, index: number}[]} the stack without `path` */
+export const dropClosed = (stack, path) => stack.filter((e) => e.path !== path);
 
-/** @returns {string[]} a copy of `list` with the item at `from` moved to index `to` */
+/**
+ * @template T
+ * @param {T[]} list
+ * @param {number} from
+ * @param {number} to
+ * @returns {T[]} a copy of `list` with the item at `from` moved to index `to`
+ */
 export function moveIndex(list, from, to) {
-  if (from < 0 || from >= list.length) return list;
+  if (!Number.isInteger(from) || from < 0 || from >= list.length) return list.slice();
   const out = list.slice();
   const [item] = out.splice(from, 1);
-  out.splice(Math.max(0, Math.min(out.length, to)), 0, item);
+  out.splice(clampIndex(to, out.length), 0, item);
   return out;
 }
 
@@ -39,4 +50,10 @@ export function dropIndex(rects, from, x) {
     if (i !== from && r.left + r.width / 2 < x) n++;
   });
   return n;
+}
+
+/** Clamp a remembered tab index to the current tab count. */
+export function clampIndex(index, length) {
+  const n = Number.isFinite(index) ? index : length;
+  return Math.max(0, Math.min(length, n));
 }

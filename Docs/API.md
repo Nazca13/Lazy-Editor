@@ -31,7 +31,7 @@ Semua komunikasi antara Frontend (`src/js/ipc.js`) dan Backend Rust (`src-tauri/
 | `IO_ERROR` | Kegagalan baca/tulis/hapus sistem file OS. |
 | `NETWORK_ERROR` | Gagal mengunduh manifest atau arsip runtime. |
 | `CHECKSUM_MISMATCH` | SHA-256 arsip runtime tidak cocok dengan manifest. |
-| `EXTRACT_ERROR` | Gagal mengekstrak arsip `.tar.zst` atau terdeteksi entri tidak aman. |
+| `EXTRACT_ERROR` | Gagal mengekstrak arsip (`.tar.zst`/`.tar.gz`/`.zip`) atau terdeteksi entri tidak aman. |
 | `DOWNLOAD_CANCELLED` | Unduhan dibatalkan oleh pengguna. |
 | `RUNTIME_NOT_INSTALLED` | Bahasa target belum memiliki runtime terpasang. |
 | `PTY_ERROR` | Gagal membuat, menulis, mengubah ukuran, atau menutup sesi PTY. |
@@ -167,9 +167,9 @@ Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan 
 - **Args:** `{ "checked": true }` • **Response:** `null`
 
 ### 2.13b `runtime_versions`
-**Tentang** di menu ☰: versi Python, Node.js, dan Java yang akan dipakai Run (runtime LazyEditor dulu, lalu yang terpasang di komputer). Android: Python (Pyodide), Java (ECJ + D8), dan JavaScript (WebView) sebagai teks tetap.
+**Tentang** di menu ☰: versi Python, Node.js, Java, dan (di desktop) Git yang terdeteksi (runtime LazyEditor dulu, lalu yang terpasang di komputer). Android: Python (Pyodide), Java (ECJ + D8), dan JavaScript (WebView) sebagai teks tetap.
 - **Args:** `{}`
-- **Response:** `[{ "id": "python", "name": "Python", "version": "3.12.1", "source": "sistem" }, …]` — `version: null` = belum terpasang; `source`: `LazyEditor` | `sistem` | `bawaan app`.
+- **Response:** `[{ "id": "python", "name": "Python", "version": "3.12.1", "source": "sistem" }, …]` — di desktop mencakup `python`, `node`, `java`, `git`; `version: null` = belum terpasang; `source`: `LazyEditor` | `sistem` | `bawaan app`.
 
 ### 2.13c `app_install_update` / `app_apply_update` (pembaruan di dalam app)
 Dipakai tombol **Perbarui** (dialog pembaruan, menu ☰, lencana versi, Tentang, Pengaturan). Progres lewat event `lazy://update-progress` `{ "downloaded": n, "total": n }`.
@@ -178,9 +178,9 @@ Dipakai tombol **Perbarui** (dialog pembaruan, menu ☰, lencana versi, Tentang,
 - **Error:** `INVALID_INPUT` (alamat bukan aset rilis proyek), `NETWORK_ERROR`, `IO_ERROR`.
 
 ### 2.14 `app_check_update`
-**Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka, desktop & Android): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub. Hasil `newer: true` disimpan di store `update`: titik di tombol ☰, item menu "Update x tersedia", lencana versi, dan tombol Download di Tentang.
+**Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka, desktop & Android): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub. Hasil `newer: true` disimpan di store `update`: titik di tombol ☰, item menu "Update x tersedia", lencana versi, dan tombol **Perbarui ke \<versi\>** di Tentang.
 - **Args:** `{}`
-- **Response:** `{ "current": "0.1.0", "latest": "0.2.0", "newer": true, "url": "https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0", "downloadUrl": "https://github.com/Nazca13/Lazy-Editor/releases/download/v0.2.0/LazyEditor-macos-universal.dmg" }`. `downloadUrl` = installer/APK platform ini (fallback ke `url`); update diminta lewat dialog "Download sekarang".
+- **Response:** `{ "current": "0.1.0", "latest": "0.2.0", "newer": true, "url": "https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0", "downloadUrl": "https://github.com/Nazca13/Lazy-Editor/releases/download/v0.2.0/LazyEditor-macos-universal.dmg" }`. `downloadUrl` = installer/APK platform ini (fallback ke `url`); update diminta lewat dialog **"Perbarui sekarang"** (sejak `v0.2.7` memakai updater di dalam app: `app_apply_update` di desktop, `app_install_update` di Android).
 - **Error:** `NETWORK_ERROR` (offline, belum ada rilis, atau GitHub menolak).
 
 Link GitHub dibuka lewat `tauri-plugin-opener`; capability hanya mengizinkan `https://github.com/Nazca13/*`, `https://ko-fi.com/nazca13`, dan `https://saweria.co/Nazca13` (link dukungan di Tentang).
@@ -270,65 +270,65 @@ Menutup sesi PTY dan membersihkan proses anak.
 ## 5. Runtime Manager Commands & Events (`runtime_mgr.rs`)
 
 ### 5.1 `runtime_get_catalog`
-Mengembalikan daftar runtime yang didukung beserta status lokal (`installed` / `not_installed` / `installing` / `coming_soon`) tanpa wajib terhubung internet (menggunakan cache/built-in metadata jika offline).
+Mengembalikan daftar runtime yang didukung beserta status lokal (`installed` / `not_installed` / `installing` / `builtin` / `coming_soon`) tanpa wajib terhubung internet (menggunakan manifest bawaan build resmi, atau cache/remote jika `LAZYEDITOR_MANIFEST_URL` disetel).
 - **Args:** `{ "refreshRemote": false }`
 - **Response:**
 ```json
 {
   "platform": "darwin-x86_64",
-  "manifestVersion": "2026.12.1",
-  "fromCache": true,
+  "manifestVersion": "builtin-2026.12",
+  "fromCache": false,
   "remoteError": null,
   "runtimes": [
     {
       "id": "python",
       "name": "Python",
-      "version": "3.12.8",
-      "variant": "native",
+      "version": "3.12.16",
+      "variant": "standalone",
       "status": "installed",
-      "archiveSizeBytes": 18500000,
-      "installedSizeBytes": 49000000,
-      "installPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.8",
-      "binaryPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.8/bin/python3",
-      "description": "Portable CPython 3.12 siap pakai tanpa setup PATH.",
+      "archiveSizeBytes": 22298272,
+      "installedSizeBytes": 250000000,
+      "installPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.16/bin",
+      "binaryPath": "/Users/user/Library/Application Support/id.lazyeditor.app/runtimes/python/3.12.16/bin/python3",
+      "description": "CPython portable dari python-build-standalone. Tidak mengubah Python di komputer.",
       "available": true
     },
     {
       "id": "java",
       "name": "Java",
-      "version": "21.0.5-slim",
-      "variant": "jlink",
+      "version": "21.0.13",
+      "variant": "temurin",
       "status": "not_installed",
-      "archiveSizeBytes": 54000000,
-      "installedSizeBytes": 128000000,
+      "archiveSizeBytes": 193986883,
+      "installedSizeBytes": 550000000,
       "installPath": null,
       "binaryPath": null,
-      "description": "OpenJDK 21 slim (termasuk javac & java).",
+      "description": "Eclipse Temurin JDK 21 LTS (javac + java).",
       "available": true
     },
     {
       "id": "node",
       "name": "JavaScript / Node.js",
-      "version": "planned",
-      "variant": "native",
-      "status": "coming_soon",
-      "archiveSizeBytes": 0,
-      "installedSizeBytes": 0,
+      "version": "22.24.0",
+      "variant": "official",
+      "status": "not_installed",
+      "archiveSizeBytes": 51311203,
+      "installedSizeBytes": 300000000,
       "installPath": null,
       "binaryPath": null,
-      "description": "Akan tersedia pada ekspansi Fase 3.",
-      "available": false
+      "description": "Node.js 22 LTS resmi dari nodejs.org (node + npm).",
+      "available": true
     }
   ]
 }
 ```
 
-- `remoteError`: berisi alasan (offline, HTTP error, manifest rusak) bila `refreshRemote: true` gagal dan data jatuh ke cache/bawaan. `manifestVersion: "builtin"` = metadata bawaan tanpa artefak.
+- `remoteError`: berisi alasan (offline, HTTP error, manifest rusak) bila `refreshRemote: true` gagal dan data jatuh ke cache/bawaan. `manifestVersion: "builtin-2026.12"` = manifest bawaan berisi build resmi (python-build-standalone, Eclipse Temurin JDK 21, Node.js 22 LTS).
 - `archiveSizeBytes`/`installedSizeBytes` = `0` bila manifest belum punya artefak untuk platform ini.
-- URL manifest default: `https://raw.githubusercontent.com/Nazca13/lazy-editor-runtimes/main/runtime-manifest.json`, bisa ditimpa env `LAZYEDITOR_MANIFEST_URL` (tetap wajib HTTPS) untuk pengujian.
+- Tanpa konfigurasi, Runtime Manager memakai manifest bawaan build resmi `.tar.gz`/`.zip` (SHA-256 tersemat) tanpa memanggil manifest eksternal. Env `LAZYEDITOR_MANIFEST_URL` (wajib HTTPS) opsional untuk override ke URL manifest kustom.
 
 ### 5.2 `runtime_install`
-Memulai proses asinkron: Download (`.tar.zst.part`) → Verify SHA-256 → Safe Extract → chmod `+x` (Unix) → Register status.
+Memulai proses asinkron: Download (`<id>-<version>.part`) → Verify SHA-256 → Safe Extract (`.tar.zst`, `.tar.gz`, atau `.zip` sesuai ekstensi URL) → chmod `+x` (Unix) → Register status.
 - **Args:** `{ "runtimeId": "java", "variant": "jlink" }` (`variant` opsional / `null`)
 - **Response (segera dikembalikan setelah job dimulai):** `{ "started": true, "runtimeId": "java" }`
 - **Progress Event:** `runtime://progress`
@@ -362,7 +362,7 @@ Nilai `phase`: `"connecting" | "downloading" | "verifying" | "extracting" | "com
 
 ### 5.6 Runtime di dalam app untuk Android (`web_runtime.rs`)
 Android 10+ melarang app menjalankan program hasil unduhan, jadi di HP (atau desktop dengan env `LAZYEDITOR_WEB_RUNTIMES=1` untuk pengembangan):
-- **Katalog:** `python` = Pyodide (CPython 3.14 di WebAssembly), `status` `not_installed`/`installing`/`installed`, `variant: "wasm"`. `node` tampil sebagai **JavaScript** dengan `status: "builtin"` (tanpa unduhan, tanpa tombol). `java` = `coming_soon`.
+- **Katalog:** `python` = Pyodide (CPython 3.14 di WebAssembly), `status` `not_installed`/`installing`/`installed`, `variant: "wasm"`. `node` tampil sebagai **JavaScript** dengan `status: "builtin"` (tanpa unduhan, tanpa tombol). `java` = `status: "builtin"` (variant `ecj-art`, lihat §5.7).
 - **`runtime_install("python")`:** mengunduh 5 file inti Pyodide 314.0.8 dari jsDelivr (±13,5 MB, masing-masing dikunci SHA-256) ke `runtimes/python/pyodide-314.0.8/` + marker. Event `runtime://progress` sama dengan instalasi native. `runtime_uninstall("python")` menghapusnya.
 - **Skema `lazyrt`** (`lazyrt://localhost/…`, di Windows/Android `http://lazyrt.localhost/…`; frontend memakai `convertFileSrc('', 'lazyrt')`):
   - `GET /python/<file>`: hanya 5 file Pyodide yang dikunci (allowlist, tanpa traversal), `Access-Control-Allow-Origin: *`, MIME benar (`application/wasm`).
@@ -370,17 +370,17 @@ Android 10+ melarang app menjalankan program hasil unduhan, jadi di HP (atau des
 - **`webrun_stdin`** — **Args:** `{ "runId": "run-…", "line": "Budi" }` (`line: null` = EOF) → `null`. Baris yang datang sebelum worker meminta disimpan dulu.
 - **`webrun_end`** — **Args:** `{ "runId": "run-…" }` → `null`. Melepas `input()` yang masih menunggu (dengan EOF) dan menghapus slot.
 
-Frontend: `web-runner.js` + `workers/py-worker.js` / `workers/js-worker.js`, output di panel **Run** (`run-console.js`).
+Frontend: `web-runner.js` + `workers/py-worker.js` / `workers/js-worker.js`, output di panel **Run** (`run-console.js`). File `.py` proyek disalin ke `/project` di worker agar `import` antar-file jalan; traceback hanya berisi frame pengguna.
 
 ### 5.7 Java di Android (`android_java.rs`)
 ECJ 3.38 + D8 (R8 9.6.3) dibundel di APK (`assets/java`, ±7 MB; dibuat `scripts/build-java-android.sh`), disalin MainActivity ke `runtimes/java-android` (read-only), lalu dijalankan sebagai proses anak oleh `dalvikvm` milik ART: kompilasi (`-21 -Xemacs -sourcepath <root>`) → D8 (`--min-api 24`) → program. Katalog: `java` = `status: "builtin"`.
 - **`java_run`** — **Args:** `{ "path": "/…/Hello.java", "onEvent": Channel }` → `"java-<id>"`. Event (tag `type`): `status {text}` · `started` · `stdout {text}` · `stderr {text}` · `exit {code}` (`code: null` = dihentikan). Error kompilasi berformat javac (`path:line: error: …`) → Problems. **Error:** `INVALID_INPUT` (bukan Android, toolchain belum tersalin, atau Java lain masih jalan), `PATH_OUTSIDE_WORKSPACE`.
 - **`java_stdin`** — **Args:** `{ "runId": "java-…", "line": "Budi" }` (`null` = tutup stdin/EOF) → `null`.
-- **`java_stop`** — **Args:** `{ "runId": "java-…" }` → `null`. Membunuh proses anak (loop tak berujung, `System.exit` tidak menyentuh app). File `.py` proyek disalin ke `/project` di worker agar `import` antar-file jalan; traceback hanya berisi frame pengguna.
+- **`java_stop`** — **Args:** `{ "runId": "java-…" }` → `null`. Membunuh proses anak (loop tak berujung, `System.exit` tidak menyentuh app).
 
 ---
 
-## 6. One-Click Code Runner Command (`runner.rs`)
+## 6. One-Click Code Runner Commands (`runner.rs`)
 
 ### 6.1 `runner_build_command`
 Tidak mem-spawn proses tersembunyi — mengembalikan *command line string* aman (sudah di-quote sesuai OS shell) untuk dieksekusi di sesi PTY aktif agar input interaktif (`input()`, `Scanner`) berfungsi penuh dan warna ANSI tetap utuh!
@@ -388,25 +388,45 @@ Tidak mem-spawn proses tersembunyi — mengembalikan *command line string* aman 
 ```json
 {
   "filePath": "/Users/user/Projects/latihan/Main.java",
-  "sessionId": "term-1"
+  "sessionId": "term-1",
+  "task": null
 }
 ```
+  - `filePath`: opsional (`null`) jika menjalankan task proyek.
+  - `task`: opsional (`null` = otomatis: pakai `defaultTask` dari `runner_detect_project` bila workspace adalah proyek, jika tidak jalankan file aktif; `"file"` = paksa jalankan file aktif; atau `id` task dari `runner_detect_project` seperti `"script:dev"`, `"cargo:run"`, `"go:run"`, `"gradle:run"`, `"django:runserver"`).
 - **Response:**
 ```json
 {
   "language": "java",
   "runtimeId": "java",
-  "command": "\u0015'/path/to/javac' -encoding UTF-8 -d '/path/to/java-build/a1b2c3' -sourcepath '/Users/user/Projects/latihan' '/Users/user/Projects/latihan/Main.java' && '/path/to/java' -cp '/path/to/java-build/a1b2c3' 'Main'; printf '\\033]7770;%s\\007' \"$?\"\r",
-  "displayLabel": "Java 21.0.5-slim • Main.java"
+  "command": "\u0015'/path/to/javac' -encoding UTF-8 -proc:none -d '/path/to/java-build/a1b2c3' -sourcepath '/Users/user/Projects/latihan' '/Users/user/Projects/latihan/Main.java' && '/path/to/java' -cp '/path/to/java-build/a1b2c3' 'Main'; printf '\\033]7770;%s\\007' \"$?\"\r",
+  "displayLabel": "Java 21.0.13 • Main.java"
 }
 ```
 - **Aturan Quoting:**
   - macOS (POSIX): single-quote escaping aman (`'...'`).
   - Windows (PowerShell): gunakan call operator `& 'C:\path\to\python.exe' 'C:\path\file.py'`.
-- **Error Khusus:** Jika runtime belum terpasang, return `ApiError { code: "RUNTIME_NOT_INSTALLED", detail: "python" | "java" }` supaya frontend otomatis menampilkan dialog instalasi cepat. `sessionId` yang tidak ada → `NOT_FOUND`.
+- **Error Khusus:** Jika runtime belum terpasang, return `ApiError { code: "RUNTIME_NOT_INSTALLED", detail: "python" | "java" | "node" }` supaya frontend otomatis menampilkan dialog instalasi cepat. `sessionId` yang tidak ada → `NOT_FOUND`.
 - **Penanda selesai:** command diakhiri sequence OSC privat `ESC ] 7770 ; <exitCode> BEL` (POSIX: `printf '\033]7770;%s\007' "$?"`, PowerShell: `Write-Host` dengan `[char]27`). `terminal.js` menangkapnya via `term.parser.registerOscHandler(7770)` (tidak tampil di layar) untuk mengembalikan tombol **Stop → Run**.
 - **POSIX:** command diawali `\x15` (Ctrl+U) untuk membersihkan ketikan setengah jadi di prompt.
-- **Java:** `javac` menerima `-sourcepath <source_root>` (folder file dikurangi segmen `package`) agar kelas lain di proyek ikut terkompilasi.
+- **Java:** `javac` menerima `-proc:none` dan `-sourcepath <source_root>` (folder file dikurangi segmen `package`) agar kelas lain di proyek ikut terkompilasi.
+
+### 6.2 `runner_detect_project`
+Mendeteksi jenis proyek di workspace aktif beserta daftar task yang bisa dijalankan tombol **Run** (`src-tauri/src/project.rs`).
+- **Args:** `{}`
+- **Response:**
+```json
+{
+  "kind": "node",
+  "tasks": [
+    { "id": "script:dev", "label": "npm run dev" },
+    { "id": "script:build", "label": "npm run build" }
+  ],
+  "defaultTask": "script:dev"
+}
+```
+- `kind`: `"node"` | `"rust"` | `"go"` | `"gradle"` | `"maven"` | `"django"` | `null` (folder biasa).
+- `defaultTask`: task bawaan saat tombol Run ditekan tanpa pilihan (`null` = jalankan file aktif).
 
 ---
 
@@ -451,8 +471,6 @@ Menyimpan pembaruan parsial atau penuh secara atomik ke `settings.json`.
 - **Response:** objek settings final yang telah tersimpan.
 
 ### 7.3 `session_get` & `session_save`
-Field tambahan sejak v0.1.0: `recentFolders: string[]`, `recentFiles: string[]` (terbaru dulu, maks. 15; dipakai **File > Buka Terakhir**).
-
 Menyimpan state ringan aplikasi untuk *restore* instan pada boot berikutnya.
 ```json
 {
@@ -462,6 +480,25 @@ Menyimpan state ringan aplikasi untuk *restore* instan pada boot berikutnya.
   "sidebarOpen": true,
   "sidebarWidth": 240,
   "terminalOpen": false,
-  "terminalHeight": 230
+  "terminalHeight": 230,
+  "recentFolders": ["/Users/user/Projects/latihan"],
+  "recentFiles": []
 }
 ```
+- `recentFolders` & `recentFiles` (sejak v0.1.0): terbaru dulu, maks. 15; dipakai **File > Buka Terakhir**.
+
+### 7.4 Hot-Exit Backup (`src/js/backup.js`, `localStorage`)
+Cadangan teks yang belum disimpan (murni frontend, bukan IPC) agar ketikan selamat jika OS/HP menutup paksa aplikasi.
+- **Kunci `localStorage`:** `lazyeditor.backup.v1` (hanya dimiliki peluncuran normal; *New Window / Duplicate Workspace* tidak menulis atau menghapus kunci ini).
+- **Bentuk data:**
+```json
+{
+  "v": 1,
+  "entries": {
+    "untitled:Untitled-1": { "content": "print('halo')", "base": null, "t": 1766500000000 },
+    "/Users/user/Projects/latihan/main.py": { "content": "x = 2\n", "base": "6:a1b2c3d4", "t": 1766500005000 }
+  }
+}
+```
+- `base`: hash FNV-1a non-kriptografi (`"<len>:<hex>"`) dari isi disk berakhiran LF saat terakhir disimpan (`null` untuk tab `untitled:`). File asli hanya dicadangkan saat `autoSave` nonaktif dan dipulihkan hanya bila isi di disk belum berubah.
+- **Batas ukuran:** `MAX_BACKUP_CHARS = 2 * 1024 * 1024` (2 juta karakter); entri tertua dibuang lebih dulu. Kunci dihapus saat tidak ada entri tersisa.
