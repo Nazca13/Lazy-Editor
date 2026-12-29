@@ -394,17 +394,27 @@ pub async fn runtime_versions(state: State<'_, AppState>) -> LazyResult<Vec<Runt
     }
     let runtimes_dir = state.runtimes_dir();
     let mut out = Vec::new();
-    for (id, name, flag) in
-        [("python", "Python", "--version"), ("node", "Node.js", "--version"), ("java", "Java", "-version")]
-    {
+    for (id, name, flag) in [
+        ("python", "Python", "--version"),
+        ("node", "Node.js", "--version"),
+        ("java", "Java", "-version"),
+        ("git", "Git", "--version"),
+    ] {
         let dir = runtimes_dir.clone();
         let found = blocking(move || {
-            let Ok(tool) = resolve_toolchain(&dir, id, name, search_dirs) else {
+            let tool = if id == "git" {
+                find_executable(&["git"], &search_dirs("git")).map(|p| (path_str(&p), "sistem"))
+            } else {
+                resolve_toolchain(&dir, id, name, search_dirs).ok().map(|t| {
+                    let source = if t.label.ends_with("(sistem)") { "sistem" } else { "LazyEditor" };
+                    (t.runner, source)
+                })
+            };
+            let Some((runner, source)) = tool else {
                 return Ok(None);
             };
-            let source = if tool.label.ends_with("(sistem)") { "sistem" } else { "LazyEditor" };
             // `java -version` prints to stderr; a hung binary must not freeze the dialog.
-            let mut child = std::process::Command::new(&tool.runner)
+            let mut child = std::process::Command::new(&runner)
                 .arg(flag)
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())

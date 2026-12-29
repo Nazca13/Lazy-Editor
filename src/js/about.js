@@ -97,35 +97,27 @@ export function openAbout() {
     facts.append(dt, dd);
   }
 
-  // Runtime versions load after the dialog is up (spawns `--version` for each).
-  const runtimeValues = new Map();
-  for (const name of ['Python', 'Node.js', 'Java']) {
-    const dt = document.createElement('dt');
-    dt.textContent = name;
-    const dd = document.createElement('dd');
-    dd.textContent = 'Memeriksa…';
-    runtimeValues.set(name, dd);
-    facts.append(dt, dd);
-  }
+  // Runtime versions load after the dialog is up (the backend runs `--version` for each).
+  const loadingDt = document.createElement('dt');
+  loadingDt.textContent = 'Runtime';
+  const loadingDd = document.createElement('dd');
+  loadingDd.textContent = 'Memeriksa…';
+  facts.append(loadingDt, loadingDd);
   ipc
     .runtimeVersions()
     .then((list) => {
-      for (const rt of list) {
-        let dd = runtimeValues.get(rt.name);
-        if (!dd) {
-          const dt = document.createElement('dt');
-          dt.textContent = rt.name;
-          dd = document.createElement('dd');
-          facts.append(dt, dd);
-        }
+      const rows = list.flatMap((rt) => {
+        const dt = document.createElement('dt');
+        dt.textContent = rt.name;
+        const dd = document.createElement('dd');
         dd.textContent = rt.version ? `${rt.version}${rt.source ? ` (${rt.source})` : ''}` : 'Belum terpasang';
-      }
-      for (const [name, dd] of runtimeValues) {
-        if (dd.textContent === 'Memeriksa…') dd.textContent = 'Tidak tersedia';
-      }
+        return [dt, dd];
+      });
+      loadingDt.remove();
+      loadingDd.replaceWith(...rows);
     })
     .catch((err) => {
-      for (const dd of runtimeValues.values()) dd.textContent = 'Tidak diketahui';
+      loadingDd.textContent = 'Tidak diketahui';
       showError(err);
     });
 

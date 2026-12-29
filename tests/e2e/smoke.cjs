@@ -321,6 +321,7 @@ await dismissStartupUpdate(page);
   await page.waitForSelector('.about__facts dd:has-text("3.12.1 (sistem)")');
   await page.waitForSelector('.about__facts dd:has-text("22.3.0 (LazyEditor)")');
   await page.waitForSelector('.about__facts dd:has-text("Belum terpasang")');
+  await page.waitForSelector('.about__facts dt:has-text("Git") + dd:has-text("2.43.0 (sistem)")');
   await page.removeLocatorHandler(updateDialog(page)); // from here the update dialog is the thing under test
   await page.click('.modal-scrim.is-open button:has-text("Periksa pembaruan")');
   await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Pembaruan 0.2.0 tersedia")');

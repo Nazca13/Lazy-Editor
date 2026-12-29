@@ -88,6 +88,7 @@ const mock = () => {
       { id: 'python', name: 'Python', version: '3.12.1', source: 'sistem' },
       { id: 'node', name: 'Node.js', version: '22.3.0', source: 'LazyEditor' },
       { id: 'java', name: 'Java', version: null, source: '' },
+      { id: 'git', name: 'Git', version: '2.43.0', source: 'sistem' },
     ],
     runtime_install: ({ runtimeId }) => {
       const emit = (p) => window['_' + listeners['runtime://progress']]({ event: 'runtime://progress', id: 1, payload: p });

@@ -6,6 +6,8 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 
 ### Fixed
 - **Android: proyek/file terakhir dibuka tidak bisa dibuka** setelah akses penyimpanan diberikan. Proyek lama dipindah dari folder privat ke `Penyimpanan internal › LazyEditor`, tetapi sesi dan daftar "terakhir dibuka" masih menyimpan path lama. Path itu kini dipetakan ke folder baru saat app dibuka, dan kalau proyek terakhir tetap tidak bisa dibuka muncul pesan (bukan diam saja).
+- **Android: Java tidak lagi memuntahkan teks panjang merah** (`org.eclipse.jdt.internal.compiler.batch.Main`, `IllegalAccess…`) sebelum program jalan. Keluaran ECJ/D8 ditahan; hanya baris `file:baris: error` yang ditampilkan, dan hanya bila kompilasi gagal.
+- **Tentang:** daftar runtime sekarang dari backend: Python, Node.js, Java, dan **Git** (desktop); di HP Python (Pyodide), Java (ECJ + D8), dan JavaScript (WebView). Tidak ada lagi baris "Tidak tersedia" yang membingungkan.
 - Perkiraan ukuran ("±13,5 MB", "~17 MB") dihapus dari README dan dialog; tabel download README dirapikan.
 
 ## [0.2.5] — 2026-12-29
