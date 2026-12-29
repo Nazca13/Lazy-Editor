@@ -194,6 +194,11 @@
 - [x] v0.2.4: Android/Windows/Linux sukses, macOS dibatalkan GitHub (kapasitas runner arm64) → tag v0.2.4 tidak pernah terbit; Release & CI sekarang `macos-15-intel`.
 - [ ] Tinggal: commit + tag v0.2.5 oleh pemilik (push ditolak pengaman otomatis di sesi ini); hapus draft v0.2.4 di halaman Releases.
 
+### 2026-12-29 (lanjutan) — v0.2.6: perbaikan buka proyek terakhir di Android (agent: Claude Code)
+- [x] v0.2.5 terbit penuh (APK, DMG lewat `macos-15-intel`, Windows, Linux). README: tabel download dirapikan, perkiraan ukuran dihapus.
+- [x] Android: path sesi/terakhir-dibuka dipetakan ke `LazyEditor/` setelah proyek privat dipindah; pesan jelas bila proyek terakhir gagal dibuka.
+- [~] Penyebab masih dugaan; belum diuji di HP asli. Bila masih gagal, ambil pesan error persisnya.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
