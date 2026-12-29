@@ -93,6 +93,13 @@ export const ipc = {
   /** @param {(p: any) => void} handler @returns {Promise<() => void>} */
   onRuntimeProgress: (handler) => listen('runtime://progress', (e) => handler(e.payload)),
 
+  // ---- app_update.rs ----
+  appInstallUpdate: (url) => call('app_install_update', { url }),
+  /** Desktop: download, verify and install the signed update, then restart. Resolves false when up to date. */
+  appApplyUpdate: () => call('app_apply_update'),
+  /** @param {(p: {downloaded: number, total: number}) => void} handler @returns {Promise<() => void>} */
+  onUpdateProgress: (handler) => listen('lazy://update-progress', (e) => handler(e.payload)),
+
   // ---- runner.rs ----
   /** @returns {Promise<{language: string, runtimeId: string, command: string, displayLabel: string}>} */
   runtimeVersions: () => call('runtime_versions'),

@@ -1,4 +1,5 @@
 mod android_java;
+mod app_update;
 mod error;
 mod fs_ops;
 mod path_guard;
@@ -187,6 +188,11 @@ pub fn run() {
             }
         }));
     }
+    #[cfg(desktop)]
+    {
+        // Signed in-app updates (see app_update.rs); the key and endpoint are in tauri.conf.json.
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
     #[cfg(target_os = "android")]
     {
         builder = builder.plugin(storage::plugin());
@@ -227,6 +233,8 @@ pub fn run() {
             fs_ops::project_create,
             storage::storage_status,
             storage::storage_request,
+            app_update::app_install_update,
+            app_update::app_apply_update,
             fs_ops::close_workspace,
             fs_ops::open_new_window,
             fs_ops::startup_folder,

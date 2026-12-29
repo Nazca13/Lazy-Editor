@@ -2,6 +2,12 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.7] — 2026-12-29
+
+### Added
+- **Pembaruan di dalam app, tanpa download ulang manual.** Android: tombol Perbarui mengunduh APK dan membuka pemasang Android (`app_install_update`, izin `REQUEST_INSTALL_PACKAGES`, FileProvider). Desktop: pembaruan bertanda tangan lewat `tauri-plugin-updater` (`app_apply_update`): unduh, verifikasi, pasang, nyala ulang; bila tidak memungkinkan (.deb/.rpm, belum ada feed) membuka halaman download. Rilis membuat `latest.json` dan butuh secret `TAURI_SIGNING_PRIVATE_KEY(+_PASSWORD)`.
+- Dialog pembaruan, menu ☰, lencana versi, Tentang, dan Pengaturan semuanya memakai alur yang sama (**Perbarui sekarang**), dengan bilah progres.
+
 ## [0.2.6] — 2026-12-29
 
 ### Fixed

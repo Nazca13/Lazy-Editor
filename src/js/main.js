@@ -24,7 +24,7 @@ import { hydrateIcons, ICONS } from '../assets/icons.js';
 import { fileIconSvg } from '../assets/file-icons.js';
 import { initMobile, IS_ANDROID, isPhoneLayout } from './mobile.js';
 import { openAppMenu } from './menu.js';
-import { APP_VERSION, openAbout, checkForUpdates, openLink } from './about.js';
+import { APP_VERSION, openAbout, checkForUpdates, startUpdate, setBeforeRestart } from './about.js';
 import { initProblems } from './problems.js';
 import * as output from './output.js';
 import * as runConsole from './run-console.js';
@@ -676,7 +676,7 @@ const actions = {
   'check-update': () => checkForUpdates(),
   'open-update': () => {
     const update = store.get('update');
-    if (update) openLink(update.downloadUrl || update.url);
+    if (update) startUpdate(update);
   },
   'toggle-autosave': () => toggleAutoSave(),
   'show-problems': () => terminal.showPanelView('problems'),
@@ -960,6 +960,7 @@ function init() {
   });
 
   initDragDrop();
+setBeforeRestart(prepareQuit);
   output.initOutput();
   initProblems();
   // Native macOS menu items arrive here with the same ids as the in-app menu.

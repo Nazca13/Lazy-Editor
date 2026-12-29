@@ -79,7 +79,10 @@ const mock = () => {
       return null;
     },
     java_stop: () => null,
-    app_check_update: () => ({ current: '0.1.0', latest: '0.2.0', newer: true, url: 'https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0' }),
+    app_check_update: () => ({ current: '0.1.0', latest: '0.2.0', newer: true, url: 'https://github.com/Nazca13/Lazy-Editor/releases/tag/v0.2.0', downloadUrl: /Android/.test(navigator.userAgent) ? 'https://github.com/Nazca13/Lazy-Editor/releases/download/v0.2.0/LazyEditor-android.apk' : undefined }),
+    app_install_update: () => ({ started: true, needsPermission: false }),
+    // No signed feed yet: the app must fall back to the download page.
+    app_apply_update: () => { throw { code: 'NETWORK_ERROR', message: 'no latest.json', detail: null }; },
     'plugin:opener|open_url': ({ url }) => { window.__opened = url; return null; },
     session_get: () => ({ lastWorkspace: null, openTabs: [], activeTab: null, sidebarOpen: true, sidebarWidth: 240, terminalOpen: false, terminalHeight: 230 }),
     session_save: ({ session }) => session,

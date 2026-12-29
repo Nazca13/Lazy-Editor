@@ -150,6 +150,17 @@ cp /tmp/desktop-icons/{32x32.png,128x128.png,128x128@2x.png,icon.icns,icon.ico,i
 
 ---
 
+## 7b. Pembaruan di dalam app
+
+- **Android:** tombol Perbarui mengunduh APK dari rilis GitHub dan membuka pemasang Android. Pembaruan hanya terpasang kalau APK baru **ditandatangani kunci yang sama** dengan yang terpasang (kunci rilis `ANDROID_KEY_*`).
+- **Desktop (macOS, Windows, Linux AppImage):** `tauri-plugin-updater` memeriksa `https://github.com/Nazca13/Lazy-Editor/releases/latest/download/latest.json`, memverifikasi tanda tangan, memasang, dan menyalakan ulang.
+- Kunci tanda tangan pembaruan dibuat sekali: `npx tauri signer generate -w ~/lazyeditor-updater-key/updater.key`. Kunci **publik** ada di `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Kunci **privat** + password tidak pernah masuk repo; isi dua secret GitHub (Settings → Secrets → Actions): `TAURI_SIGNING_PRIVATE_KEY` (isi file `updater.key`) dan `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+- Tanpa secret itu rilis tetap jadi, hanya tanpa pembaruan otomatis (app membuka halaman download). `release.yml` menambahkan `src-tauri/updater-artifacts.conf.json` saat secret ada, lalu membuat `latest.json` di job `publish`.
+- **Kunci privat hilang = pembaruan otomatis desktop berhenti** (app lama menolak tanda tangan kunci baru). Simpan cadangan `~/lazyeditor-updater-key/`.
+- Pembaruan otomatis pertama baru jalan dari versi yang sudah memuat updater ke versi sesudahnya; versi lama tetap memakai halaman download.
+
+---
+
 ## 8. Audit kualitas
 
 ```bash

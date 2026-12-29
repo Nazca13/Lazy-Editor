@@ -127,6 +127,32 @@ fn ask_plugin(app: &AppHandle, command: &str) -> bool {
     }
 }
 
+/// Android: ask the system installer to install `apk` (StoragePlugin.kt `installApk`).
+#[cfg(target_os = "android")]
+pub async fn install_apk(app: &AppHandle, apk: &Path) -> LazyResult<crate::app_update::InstallOutcome> {
+    use tauri::Manager;
+    #[derive(Serialize)]
+    struct Args {
+        path: String,
+    }
+    let (app, path) = (app.clone(), path_str(apk));
+    blocking(move || {
+        let handle = app
+            .try_state::<StorageHandle>()
+            .ok_or_else(|| crate::error::LazyError::Io("Plugin Android tidak aktif.".into()))?;
+        handle
+            .0
+            .run_mobile_plugin::<crate::app_update::InstallOutcome>("installApk", Args { path })
+            .map_err(|e| crate::error::LazyError::Io(e.to_string()))
+    })
+    .await
+}
+
+#[cfg(not(target_os = "android"))]
+pub async fn install_apk(_app: &AppHandle, _apk: &Path) -> LazyResult<crate::app_update::InstallOutcome> {
+    Err(crate::error::LazyError::InvalidInput("Pembaruan APK hanya untuk Android.".into()))
+}
+
 #[cfg(not(target_os = "android"))]
 fn ask_plugin(_app: &AppHandle, _command: &str) -> bool {
     true // desktop: no permission to ask for

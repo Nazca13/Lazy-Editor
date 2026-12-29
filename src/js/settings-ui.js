@@ -2,7 +2,7 @@
 import { ipc } from './ipc.js';
 import * as store from './store.js';
 import { openModal } from './dialog.js';
-import { APP_VERSION, checkForUpdates, openAbout, openLink, platformName } from './about.js';
+import { APP_VERSION, checkForUpdates, openAbout, platformName, startUpdate } from './about.js';
 import { showError } from './toast.js';
 
 /** Must match settings.rs THEMES and the [data-theme] blocks in tokens.css. */
@@ -263,8 +263,8 @@ function aboutSection() {
     status.textContent = `Versi ${info.latest} tersedia. `;
     const dl = document.createElement('button');
     dl.className = 'link-btn';
-    dl.textContent = 'Download';
-    dl.addEventListener('click', () => openLink(info.downloadUrl || info.url));
+    dl.textContent = 'Perbarui';
+    dl.addEventListener('click', () => startUpdate(info));
     status.append(dl);
   };
   show(store.get('update'));

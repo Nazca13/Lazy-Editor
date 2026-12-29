@@ -5,6 +5,7 @@ import { ipc } from './ipc.js';
 import * as store from './store.js';
 import { openModal, confirmDialog } from './dialog.js';
 import { showError, showToast } from './toast.js';
+import { IS_ANDROID } from './mobile.js';
 import logoUrl from '../assets/logo.png';
 
 /* global __APP_VERSION__ */
@@ -33,6 +34,63 @@ export async function openLink(url) {
 
 let sessionDismissed = '';
 
+let beforeRestart = async () => true;
+/** main.js: ask about unsaved files and save the session before the app restarts. */
+export function setBeforeRestart(fn) {
+  beforeRestart = fn;
+}
+
+/**
+ * Update now, inside the app. Android: download the APK and open the system installer.
+ * Desktop: signed download, install and restart; when that is not possible (a .deb/.rpm
+ * install, or no signed feed for this release) the download page opens instead.
+ */
+export async function startUpdate(info) {
+  if (!IS_ANDROID && !(await beforeRestart())) return;
+  const body = document.createElement('div');
+  body.className = 'modal__body';
+  const text = document.createElement('p');
+  text.className = 'modal__text';
+  text.textContent = 'Menghubungkan ke GitHub…';
+  const track = document.createElement('div');
+  track.className = 'progress-track is-indeterminate';
+  const fill = document.createElement('div');
+  fill.className = 'progress-fill';
+  track.append(fill);
+  body.append(text, track);
+  const modal = openModal({ title: `Memperbarui ke ${info.latest}`, body, className: 'modal-dialog--narrow' });
+  let stop = () => {};
+  try {
+    stop = await ipc.onUpdateProgress(({ downloaded, total }) => {
+      if (!total) return;
+      track.classList.remove('is-indeterminate');
+      fill.style.transform = `scaleX(${Math.min(1, downloaded / total)})`;
+      text.textContent = `Mengunduh… ${Math.round((downloaded / total) * 100)}%`;
+    });
+    if (IS_ANDROID) {
+      const outcome = await ipc.appInstallUpdate(info.downloadUrl);
+      if (outcome.needsPermission) {
+        showToast('Izinkan LazyEditor memasang aplikasi di layar yang terbuka, lalu ketuk Perbarui lagi.', { type: 'warn', duration: 12000 });
+      } else {
+        showToast('Ketuk Pasang di layar Android untuk menyelesaikan pembaruan.', { type: 'ok', duration: 10000 });
+      }
+    } else if (!(await ipc.appApplyUpdate())) {
+      showToast(`LazyEditor ${info.current} sudah versi terbaru.`, { type: 'ok' });
+    } // on success the app restarts itself
+  } catch (err) {
+    if (IS_ANDROID) {
+      showError(err);
+    } else {
+      console.warn('[update] in-app update failed', err);
+      showToast('Pembaruan otomatis tidak bisa dipakai di sini. Membuka halaman download.', { type: 'warn', duration: 8000 });
+      openLink(info.downloadUrl || info.url);
+    }
+  } finally {
+    stop();
+    modal.close();
+  }
+}
+
 /**
  * Compare with the latest GitHub release.
  * @param {{quiet?: boolean}} [opts] quiet: only speak up when a newer version exists (startup check)
@@ -54,10 +112,12 @@ export async function checkForUpdates({ quiet = false } = {}) {
     if (quiet && (sessionDismissed === info.latest || document.querySelector('.modal-scrim.is-open'))) return info;
     const yes = await confirmDialog({
       title: `Pembaruan ${info.latest} tersedia`,
-      message: `Kamu memakai versi ${info.current}. Download versi ${info.latest} sekarang, lalu buka filenya untuk memperbarui.`,
-      confirmLabel: 'Download sekarang',
+      message: IS_ANDROID
+        ? `Kamu memakai versi ${info.current}. LazyEditor akan mengunduh versi ${info.latest} dan membuka pemasang Android; file proyekmu tetap aman.`
+        : `Kamu memakai versi ${info.current}. LazyEditor akan mengunduh versi ${info.latest}, memasangnya, lalu menyala ulang. File yang belum disimpan ditanyakan dulu.`,
+      confirmLabel: 'Perbarui sekarang',
     });
-    if (yes) openLink(info.downloadUrl || info.url);
+    if (yes) startUpdate(info);
     else sessionDismissed = info.latest;
   } else if (!quiet) {
     showToast(`LazyEditor ${info.current} sudah versi terbaru.`, { type: 'ok' });
@@ -141,8 +201,8 @@ export function openAbout() {
   if (available) {
     const notice = document.createElement('button');
     notice.className = 'btn btn--primary btn--block btn-motion about__update';
-    notice.textContent = `Download versi ${available.latest}`;
-    notice.addEventListener('click', () => openLink(available.downloadUrl || available.url));
+    notice.textContent = `Perbarui ke ${available.latest}`;
+    notice.addEventListener('click', () => startUpdate(available));
     body.append(notice);
   }
   body.append(facts, links);

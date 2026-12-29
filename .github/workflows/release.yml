@@ -98,12 +98,27 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      # Signed in-app updates need the updater key pair. Without the secret the installers
+      # are still built (the app then falls back to the download page when updating).
+      - name: Enable signed update artifacts
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "UPDATER_ARGS=--config src-tauri/updater-artifacts.conf.json" >> "$GITHUB_ENV"
+          else
+            echo "::warning title=In-app updates::TAURI_SIGNING_PRIVATE_KEY is not set: no signed update artifacts, no latest.json"
+          fi
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           releaseId: ${{ needs.create-release.outputs.id }}
-          args: ${{ matrix.args }}
+          args: ${{ matrix.args }} ${{ env.UPDATER_ARGS }}
+          uploadUpdaterJson: false
       - name: Attach stable-name copies
         shell: bash
         env:
@@ -275,6 +290,48 @@ jobs:
     if: ${{ !inputs.android_only }}
     runs-on: ubuntu-latest
     steps:
+      # latest.json tells installed apps where this platform's signed installer is. Built here
+      # (not by tauri-action) because draft-release asset URLs stop working once published.
+      # Optional: if it fails, apps simply fall back to opening the download page.
+      - name: Signed update feed (latest.json)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.create-release.outputs.id }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          assets=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100")
+          sig() {
+            id=$(echo "$assets" | jq -r --arg n "$1.sig" '.[] | select(.name == $n) | .id')
+            [ -n "$id" ] || return 1
+            curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
+              "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          }
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+          mac="LazyEditor_universal.app.tar.gz"
+          win="LazyEditor_${ver}_x64-setup.exe"
+          lin="LazyEditor_${ver}_amd64.AppImage"
+          platforms='{}'
+          add() { # key file
+            if s=$(sig "$2"); then
+              platforms=$(echo "$platforms" | jq --arg k "$1" --arg u "$base/$2" --arg s "$s" '. + {($k): {signature: $s, url: $u}}')
+            else
+              echo "::warning::no signature for $2; $1 is left out of latest.json"
+            fi
+          }
+          add darwin-x86_64 "$mac"
+          add darwin-aarch64 "$mac"
+          add windows-x86_64 "$win"
+          add linux-x86_64 "$lin"
+          [ "$platforms" != '{}' ] || { echo "::warning::no signed artifacts, latest.json not created"; exit 0; }
+          jq -n --arg v "$ver" --arg d "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson p "$platforms" \
+            '{version: $v, notes: "Lihat catatan rilis di GitHub.", pub_date: $d, platforms: $p}' > latest.json
+          cat latest.json
+          old=$(echo "$assets" | jq -r '.[] | select(.name == "latest.json") | .id')
+          if [ -n "$old" ]; then gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$old"; fi
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/json" \
+            --data-binary @latest.json "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?name=latest.json" > /dev/null
       - name: Publish the release (download links go live)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -171,6 +171,12 @@ Menyinkronkan centang **File > Auto Save** di menu native macOS saat pengaturan 
 - **Args:** `{}`
 - **Response:** `[{ "id": "python", "name": "Python", "version": "3.12.1", "source": "sistem" }, …]` — `version: null` = belum terpasang; `source`: `LazyEditor` | `sistem` | `bawaan app`.
 
+### 2.13c `app_install_update` / `app_apply_update` (pembaruan di dalam app)
+Dipakai tombol **Perbarui** (dialog pembaruan, menu ☰, lencana versi, Tentang, Pengaturan). Progres lewat event `lazy://update-progress` `{ "downloaded": n, "total": n }`.
+- **`app_install_update { url }` (Android):** `url` harus aset `.apk` di `https://github.com/Nazca13/Lazy-Editor/releases/download/…`. App mengunduhnya ke cache lalu membuka pemasang Android (`StoragePlugin.installApk`, FileProvider). Response `{ "started": true, "needsPermission": false }`; `needsPermission: true` = layar "pasang aplikasi tidak dikenal" dibuka, ketuk Perbarui lagi.
+- **`app_apply_update {}` (desktop):** `tauri-plugin-updater` membaca `latest.json` (rilis terbaru), mengunduh installer platform ini, memverifikasi tanda tangan minisign (kunci publik di `tauri.conf.json`), memasang, lalu menyalakan ulang app. Response `false` = sudah terbaru. Error (belum ada `latest.json`, instalasi `.deb`/`.rpm`) → UI membuka halaman download.
+- **Error:** `INVALID_INPUT` (alamat bukan aset rilis proyek), `NETWORK_ERROR`, `IO_ERROR`.
+
 ### 2.14 `app_check_update`
 **Bantuan > Periksa Pembaruan** (juga diam-diam 8 detik setelah app dibuka, desktop & Android): membandingkan versi build (`CARGO_PKG_VERSION`) dengan rilis terbaru di GitHub. Hasil `newer: true` disimpan di store `update`: titik di tombol ☰, item menu "Update x tersedia", lencana versi, dan tombol Download di Tentang.
 - **Args:** `{}`

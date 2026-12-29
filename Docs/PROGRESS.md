@@ -218,3 +218,4 @@
 | 2026-12-26 | Single-instance hanya untuk peluncuran biasa | Jendela Baru sengaja proses terpisah (scope/terminal per jendela) |
 | 2026-12-27 | Runtime Android di dalam app (Pyodide/WebView), bukan Termux/bundel | Android 10+ melarang eksekusi biner unduhan; APK tetap ±10 MB |
 | 2026-12-27 | Java di HP: ECJ + D8 dibundel, dijalankan `dalvikvm` sebagai proses anak | Java asli & offline; Stop/System.exit aman; tanpa plugin native besar |
+| 2026-12-29 | `tauri-plugin-updater` (hanya desktop) untuk pembaruan di dalam app | Pembaruan bertanda tangan + nyala ulang; plugin kecil (minisign + unzip), tanpa server sendiri (feed di GitHub Releases). Android memakai pemasang sistem lewat plugin Kotlin yang sudah ada |

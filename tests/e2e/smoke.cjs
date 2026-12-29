@@ -325,8 +325,9 @@ await dismissStartupUpdate(page);
   await page.removeLocatorHandler(updateDialog(page)); // from here the update dialog is the thing under test
   await page.click('.modal-scrim.is-open button:has-text("Periksa pembaruan")');
   await page.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Pembaruan 0.2.0 tersedia")');
-  await page.click('.modal-scrim.is-open button:has-text("Download sekarang")');
+  await page.click('.modal-scrim.is-open button:has-text("Perbarui sekarang")');
   await page.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
+  if (!(await calls('app_apply_update')).length) throw new Error('desktop update must try the in-app updater first');
   await page.keyboard.press('Escape');
   // The update stays visible after the toast: dot on ☰, version badge, menu entry.
   await page.waitForSelector('#app-menu-btn.has-update', { state: 'attached' });
@@ -431,7 +432,7 @@ await dismissStartupUpdate(mp);
   // Tab finishes the suggestion instead of indenting.
   await mp.keyboard.press('Control+End');
   await mp.keyboard.type('pri');
-  await mp.waitForSelector('.cm-tooltip-autocomplete');
+  await mp.waitForSelector('.cm-tooltip-autocomplete [aria-selected="true"]'); // suggestions computed and one selected
   await mp.click('.keybar__key:has-text("Tab")');
   const accepted = await mp.evaluate(() => [...document.querySelectorAll('.cm-line')].map((l) => l.textContent).findLast((t) => t.trim()));
   if (!/^print\b/.test(accepted) || /^\s/.test(accepted) || accepted === 'pri') throw new Error(`Tab did not accept the suggestion: ${JSON.stringify(accepted)}`);
@@ -579,8 +580,9 @@ await dismissStartupUpdate(mp);
   await mp.evaluate(() => { window.__opened = ''; });
   await mp.click('#app-menu-btn');
   await mp.click('.app-menu__item:has-text("Update 0.2.0 tersedia")');
-  await mp.waitForFunction(() => window.__opened?.includes('/releases/tag/v0.2.0'));
-  step('phone: startup update check marks ☰ and its menu entry opens the download page');
+  await mp.waitForFunction(() => window.__calls.some(([c, a]) => c === 'app_install_update' && a.url.endsWith('/v0.2.0/LazyEditor-android.apk')));
+  await mp.waitForSelector('.toast-item:has-text("Ketuk Pasang")');
+  step('phone: startup update check marks ☰; its menu entry downloads and installs the APK inside the app');
   await phone.close();
 
   if (errors.length) {
