@@ -14,10 +14,10 @@ export const isPhoneLayout = () => phoneQuery.matches;
 document.documentElement.classList.toggle('is-touch', IS_TOUCH);
 document.documentElement.classList.toggle('is-android', IS_ANDROID);
 
-/** [label, action]: `text` (+ `back` caret steps) is typed, `cmd` runs an editor command. */
+/** [label, action, aria]: `text` (+ `back` caret steps) is typed, `cmd` runs an editor command (`save` is handled by main.js). */
 const KEYS = [
-  ['Tab', { cmd: 'tab' }],
-  ['Tempel', { cmd: 'paste' }],
+  ['Tab', { cmd: 'tab' }, 'Tab / indentasi'],
+  ['Tempel', { cmd: 'paste' }, 'Tempel dari clipboard'],
   ['{ }', { text: '{}', back: 1 }],
   ['( )', { text: '()', back: 1 }],
   ['[ ]', { text: '[]', back: 1 }],
@@ -31,12 +31,18 @@ const KEYS = [
   ['/', { text: '/' }],
   ['_', { text: '_' }],
   ['#', { text: '#' }],
-  ['←', { cmd: 'left' }],
-  ['→', { cmd: 'right' }],
-  ['↑', { cmd: 'up' }],
-  ['↓', { cmd: 'down' }],
-  ['↶', { cmd: 'undo' }],
-  ['↷', { cmd: 'redo' }],
+  ['←', { cmd: 'left' }, 'Kursor ke kiri'],
+  ['→', { cmd: 'right' }, 'Kursor ke kanan'],
+  ['↑', { cmd: 'up' }, 'Kursor ke atas'],
+  ['↓', { cmd: 'down' }, 'Kursor ke bawah'],
+  ['↶', { cmd: 'undo' }, 'Urungkan'],
+  ['↷', { cmd: 'redo' }, 'Ulangi'],
+  ['⇤', { cmd: 'outdent' }, 'Geser kiri / outdent'],
+  ['//', { cmd: 'comment' }, 'Beri/hapus komentar'],
+  ['Cari', { cmd: 'find' }, 'Cari di file'],
+  ['Simpan', { cmd: 'save' }, 'Simpan file'],
+  ['Gandakan', { cmd: 'duplicate' }, 'Gandakan baris'],
+  ['Hapus baris', { cmd: 'deleteLine' }, 'Hapus baris'],
 ];
 
 async function pasteKey() {
@@ -51,13 +57,13 @@ async function pasteKey() {
 function buildKeybar() {
   const bar = document.getElementById('keybar');
   const frag = document.createDocumentFragment();
-  KEYS.forEach(([label, action], i) => {
+  KEYS.forEach(([label, action, aria], i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'keybar__key';
     b.textContent = label;
     b.dataset.index = String(i);
-    b.setAttribute('aria-label', action.cmd ? `Perintah ${action.cmd}` : `Ketik ${action.text}`);
+    b.setAttribute('aria-label', aria ?? `Ketik ${action.text}`);
     frag.append(b);
   });
   bar.replaceChildren(frag);
@@ -68,6 +74,7 @@ function buildKeybar() {
     e.preventDefault();
     const action = KEYS[Number(key.dataset.index)][1];
     if (action.cmd === 'paste') pasteKey();
+    else if (action.cmd === 'save') document.dispatchEvent(new CustomEvent('lazy:save'));
     else if (action.cmd) editor.runEditorCommand(action.cmd);
     else editor.insertAtCursor(action.text, action.back ?? 0);
   });

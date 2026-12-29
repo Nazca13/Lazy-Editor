@@ -199,6 +199,9 @@
 - [x] Android: path sesi/terakhir-dibuka dipetakan ke `LazyEditor/` setelah proyek privat dipindah; pesan jelas bila proyek terakhir gagal dibuka.
 - [~] Penyebab masih dugaan; belum diuji di HP asli. Bila masih gagal, ambil pesan error persisnya.
 
+### 2026-12-29 (lanjutan) — v0.2.8 fase 1: tombol aksi cepat di bilah simbol HP (agent: Claude Code)
+- [x] Bilah simbol: outdent, komentar, Cari, Simpan, Gandakan baris, Hapus baris (baris yang sama, setelah ↶ ↷); label aria Indonesia. E2E ditambah.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|

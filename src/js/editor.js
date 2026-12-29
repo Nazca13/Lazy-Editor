@@ -28,6 +28,10 @@ import {
   cursorCharRight,
   cursorLineUp,
   cursorLineDown,
+  indentLess,
+  toggleComment,
+  copyLineDown,
+  deleteLine,
 } from '@codemirror/commands';
 import {
   acceptCompletion,
@@ -39,7 +43,7 @@ import {
   completeFromList,
   snippetCompletion,
 } from '@codemirror/autocomplete';
-import { gotoLine, highlightSelectionMatches, searchKeymap } from '@codemirror/search';
+import { gotoLine, highlightSelectionMatches, openSearchPanel, searchKeymap } from '@codemirror/search';
 import { lintKeymap } from '@codemirror/lint';
 import {
   HighlightStyle,
@@ -486,7 +490,7 @@ export function gotoPosition(line, col = 1, { focus = true } = {}) {
   if (focus) view.focus();
 }
 
-const KEY_COMMANDS = { tab: (v) => acceptCompletion(v) || indentMore(v), undo, redo, left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown };
+const KEY_COMMANDS = { tab: (v) => acceptCompletion(v) || indentMore(v), undo, redo, left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown, outdent: indentLess, comment: toggleComment, find: openSearchPanel, duplicate: copyLineDown, deleteLine };
 
 /**
  * Insert text at every cursor (touch symbol bar). `caretBack` moves the caret

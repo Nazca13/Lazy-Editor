@@ -966,6 +966,8 @@ setBeforeRestart(prepareQuit);
   // Native macOS menu items arrive here with the same ids as the in-app menu.
   listen('lazy://menu', (e) => runMenuAction(String(e.payload))).catch((err) => console.error('[menu]', err));
   initMobile({ closeSidebar: () => setSidebar(false) });
+  // Symbol-bar Save key (mobile.js cannot import tabs.js without a cycle).
+  document.addEventListener('lazy:save', () => runMenuAction('save'));
   // Phones: the sidebar is an overlay drawer, so start with the editor visible.
   if (isPhoneLayout()) {
     layout.sidebarOpen = false;

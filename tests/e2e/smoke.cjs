@@ -402,6 +402,14 @@ await dismissStartupUpdate(mp);
   if (tail !== '(x)') throw new Error(`symbol bar insert wrong: ${tail}`);
   await mp.screenshot({ path: path.join(OUT, 'p3-phone-editor.png') });
   step('phone: symbol bar shows while editing (nav hidden) and inserts "()" with caret inside');
+  // Comment key: needs a language with a comment token (main.py, not a plain untitled buffer).
+  const activeLine = () => mp.evaluate(() => document.querySelector('.cm-activeLine')?.textContent ?? '');
+  const lineBefore = await activeLine();
+  await mp.click('.keybar__key[aria-label="Beri/hapus komentar"]');
+  if (!/^#\s?/.test(await activeLine())) throw new Error(`comment key: ${JSON.stringify(await activeLine())}`);
+  await mp.click('.keybar__key[aria-label="Beri/hapus komentar"]');
+  if ((await activeLine()) !== lineBefore) throw new Error(`uncomment key: ${JSON.stringify(await activeLine())}`);
+  step('phone: comment key toggles the line comment on and off');
   // These steps edit a scratch buffer so the Run steps below keep their program.
   await mp.keyboard.press('Control+n');
   await mp.waitForSelector('.tab.is-active[data-path^="untitled:"]');
@@ -415,6 +423,26 @@ await dismissStartupUpdate(mp);
   await mp.waitForFunction(() => document.querySelector('.activitybar').getBoundingClientRect().height > 0);
   if (await mp.$eval('#keybar', (el) => el.getBoundingClientRect().height > 0)) throw new Error('symbol bar still visible after the keyboard went down');
   step('phone: hiding the soft keyboard blurs the editor, hides the symbol bar and brings the nav back');
+
+  // Quick action keys (same scrollable row): comment, duplicate/delete line, outdent, save.
+  await mp.click('.cm-content');
+  await mp.keyboard.type('abc');
+  const lines = () => mp.evaluate(() => document.querySelectorAll('.cm-line').length);
+  const curLine = () => mp.evaluate(() => document.querySelector('.cm-activeLine')?.textContent ?? '');
+  const n0 = await lines();
+  await mp.click('.keybar__key:has-text("Gandakan")');
+  if ((await lines()) !== n0 + 1) throw new Error('duplicate line key did not add a line');
+  await mp.click('.keybar__key:has-text("Hapus baris")');
+  if ((await lines()) !== n0) throw new Error('delete line key did not remove a line');
+  await mp.keyboard.press('Home');
+  await mp.keyboard.type('    ');
+  await mp.click('.keybar__key[aria-label="Geser kiri / outdent"]');
+  if (/^\s/.test(await curLine())) throw new Error(`outdent key: ${JSON.stringify(await curLine())}`);
+  await mp.click('.keybar__key:has-text("Simpan")');
+  await mp.waitForSelector('.modal-scrim.is-open .modal__title:has-text("Simpan file")');
+  await mp.keyboard.press('Escape');
+  await mp.waitForFunction(() => !document.querySelector('.modal-scrim.is-open'));
+  step('phone: quick keys duplicate line, delete line, outdent and Save (opens the save prompt)');
 
   // Paste from outside: a leading space (Python "unexpected indent") and curly quotes are cleaned.
   await mp.click('.cm-content');

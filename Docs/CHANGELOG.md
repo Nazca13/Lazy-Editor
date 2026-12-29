@@ -2,6 +2,11 @@
 
 Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti format [Keep a Changelog](https://keepachangelog.com/id-ID/1.1.0/) dan [Semantic Versioning](https://semver.org/).
 
+## [0.2.8] — 2026-12-29
+
+### Added
+- **Tombol aksi cepat di bilah simbol HP** (baris yang sama, digeser ke samping): geser kiri/outdent (⇤), beri/hapus komentar (//), Cari, Simpan, Gandakan baris, dan Hapus baris. Semua tombol kini punya label aksesibilitas berbahasa Indonesia.
+
 ## [0.2.7] — 2026-12-29
 
 ### Added
