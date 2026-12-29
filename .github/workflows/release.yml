@@ -118,7 +118,7 @@ jobs:
         with:
           releaseId: ${{ needs.create-release.outputs.id }}
           args: ${{ matrix.args }} ${{ env.UPDATER_ARGS }}
-          uploadUpdaterJson: false
+          includeUpdaterJson: false
       - name: Attach stable-name copies
         shell: bash
         env:
