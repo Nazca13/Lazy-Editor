@@ -60,7 +60,7 @@ const { mock } = require('./mock.cjs');
   await page.addInitScript(mock);
 const updateDialog = (pg) => pg.locator('.modal-scrim.is-open .modal__title:has-text("Pembaruan")');
 const dismissStartupUpdate = (pg) =>
-  pg.addLocatorHandler(updateDialog(pg), () => pg.click('.modal-scrim.is-open button:has-text("Batal")'));
+  pg.addLocatorHandler(updateDialog(pg), () => pg.click('.modal-scrim.is-open:has(.modal__title:has-text("Pembaruan")) button:has-text("Batal")'));
 await dismissStartupUpdate(page);
   const shot = (name) => page.screenshot({ path: path.join(OUT, `${name}.png`) });
   const step = (msg) => console.log(`✓ ${msg}`);
@@ -612,6 +612,84 @@ await dismissStartupUpdate(mp);
   await mp.waitForSelector('.toast-item:has-text("Ketuk Pasang")');
   step('phone: startup update check marks ☰; its menu entry downloads and installs the APK inside the app');
   await phone.close();
+
+  // ---------- Never lose typing: flush on hide + hot-exit backup (fresh context = empty localStorage) ----------
+  const hctx = await browser.newContext({ viewport: { width: 1160, height: 740 } });
+  const rp = await hctx.newPage();
+  rp.on('pageerror', (e) => errors.push(`backup pageerror: ${e.message}`));
+  rp.on('console', (m) => { if (m.type() === 'error') errors.push(`backup console: ${m.text()}`); });
+  await rp.addInitScript(mock);
+  await dismissStartupUpdate(rp);
+  await rp.goto(URL);
+  await rp.waitForSelector('#welcome:not(.is-hidden)');
+  const hide = () => rp.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  const backupOf = () => rp.evaluate(() => JSON.parse(localStorage.getItem('lazyeditor.backup.v1') ?? 'null'));
+  await rp.click('#welcome [data-action="new-untitled"]');
+  await rp.waitForSelector('.tab.is-active[data-path^="untitled:"]');
+  await rp.click('.cm-content');
+  await rp.keyboard.type('halo dunia');
+  if (await backupOf()) throw new Error('backup should be debounced, not written per keystroke');
+  await hide();
+  const stored = await backupOf();
+  const untitledKey = Object.keys(stored?.entries ?? {})[0];
+  if (!untitledKey?.startsWith('untitled:') || stored.entries[untitledKey].content !== 'halo dunia') throw new Error(`hide must back up the untitled buffer: ${JSON.stringify(stored)}`);
+  step('hiding the page writes the untitled buffer to the hot-exit backup immediately');
+
+  await rp.reload();
+  await rp.waitForSelector(`.tab.is-active[data-path="${untitledKey}"]`);
+  await rp.waitForFunction(() => document.querySelector('.cm-content')?.textContent === 'halo dunia');
+  await rp.waitForSelector('.toast-item:has-text("1 file yang belum disimpan dipulihkan")');
+  if (!(await rp.$('.tab.is-dirty'))) throw new Error('restored buffer must stay unsaved');
+  step('reload: the untitled tab comes back with its text, dirty, with a recovery toast');
+
+  // Saved/closed buffers leave the backup: close the restored tab (discard) → entry gone.
+  await rp.click('.tab.is-active .tab__close');
+  await rp.click('.modal-scrim.is-open button:has-text("Jangan Simpan")');
+  await rp.waitForFunction(() => !document.querySelector('.tab'));
+  await hide();
+  if (await backupOf()) throw new Error('closing the tab must remove its backup');
+  step('closing (discarding) a buffer removes its backup');
+
+  await rp.click('#welcome [data-action="open-folder"]');
+  await rp.waitForSelector('.file-tree__row[data-path="/ws/main.py"]');
+  await rp.click('.file-tree__row[data-path="/ws/main.py"]');
+  await rp.waitForSelector('.tab.is-active[data-path="/ws/main.py"]');
+  await rp.evaluate(() => window['_' + window.__listeners['lazy://menu']]({ event: 'lazy://menu', id: 1, payload: 'auto-save' }));
+  await rp.waitForFunction(() => document.getElementById('status-autosave').textContent === 'Auto Save');
+  await rp.evaluate(() => { window.__calls.length = 0; });
+  await rp.click('.cm-content');
+  await rp.keyboard.type('# bye');
+  await hide(); // far inside the 500 ms debounce: only the flush can have written it
+  await rp.waitForFunction(() => window.__calls.some(([c, a]) => c === 'write_file' && a.path === '/ws/main.py' && a.content.includes('# bye')), null, { timeout: 400 });
+  step('Auto Save on: hiding the page flushes the dirty file with write_file right away');
+  await hctx.close();
+
+  // New Window / Duplicate Workspace share localStorage with the primary window: they must not touch the backup.
+  const sctx = await browser.newContext({ viewport: { width: 1160, height: 740 } });
+  const sp = await sctx.newPage();
+  sp.on('pageerror', (e) => errors.push(`secondary pageerror: ${e.message}`));
+  await sp.addInitScript(mock);
+  await dismissStartupUpdate(sp);
+  const seeded = JSON.stringify({ v: 1, entries: { 'untitled:Untitled-1': { content: 'milik jendela utama', base: null, t: 1 } } });
+  await sp.addInitScript((raw) => { window.__startup = ''; if (!localStorage.getItem('lazyeditor.backup.v1')) localStorage.setItem('lazyeditor.backup.v1', raw); }, seeded);
+  await sp.goto(URL);
+  await sp.waitForSelector('#welcome:not(.is-hidden)');
+  await sp.waitForTimeout(500);
+  if (await sp.$('.tab')) throw new Error('a New Window must not restore the primary window backup');
+  await sp.click('#welcome [data-action="new-untitled"]');
+  await sp.click('.cm-content');
+  await sp.keyboard.type('jendela kedua');
+  await sp.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await sp.waitForTimeout(1800); // past the 1.5 s debounce
+  if ((await sp.evaluate(() => localStorage.getItem('lazyeditor.backup.v1'))) !== seeded) throw new Error('a New Window must leave the backup key untouched');
+  step('New Window (startup mode set): never restores, writes or clears the primary window backup');
+  await sctx.close();
 
   if (errors.length) {
     console.log('ERRORS:\n' + errors.join('\n'));

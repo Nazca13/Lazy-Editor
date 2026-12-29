@@ -109,7 +109,7 @@ export async function checkForUpdates({ quiet = false } = {}) {
   if (info.newer) {
     // A startup check asks once per version; a manual check always asks.
     // Never interrupt something the user is already doing in a dialog or picker.
-    if (quiet && (sessionDismissed === info.latest || document.querySelector('.modal-scrim.is-open'))) return info;
+    if (quiet && (sessionDismissed === info.latest || document.querySelector('.modal-scrim'))) return info;
     const yes = await confirmDialog({
       title: `Pembaruan ${info.latest} tersedia`,
       message: IS_ANDROID

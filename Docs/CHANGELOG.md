@@ -6,6 +6,7 @@ Semua perubahan penting pada proyek **LazyEditor** dicatat di sini mengikuti for
 
 ### Added
 - **Tombol aksi cepat di bilah simbol HP** (baris yang sama, digeser ke samping): geser kiri/outdent (⇤), beri/hapus komentar (//), Cari, Simpan, Gandakan baris, dan Hapus baris. Semua tombol kini punya label aksesibilitas berbahasa Indonesia.
+- **Ketikan tidak hilang di HP.** Saat app masuk latar belakang, file yang belum disimpan langsung disimpan (bila Auto Save aktif) dan salinan cadangan ditulis. Buffer Untitled (dan file yang belum tersimpan saat Auto Save mati) dipulihkan otomatis saat app dibuka lagi, dengan toast pemberitahuan; cadangan dibatasi 2 MB dan dihapus saat file disimpan atau ditutup.
 
 ## [0.2.7] — 2026-12-29
 

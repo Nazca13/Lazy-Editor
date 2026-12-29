@@ -640,6 +640,12 @@ async function hydrate() {
     }
     if (session.terminalOpen) terminal.openTerminal();
   }
+  try {
+    // Only a normal launch owns the hot-exit backup; New Window / Duplicate Workspace share its localStorage.
+    if (startup === null || startup === undefined) await tabs.restoreBackups(); // hot exit: unsaved untitled buffers and edits come back
+  } catch (err) {
+    showError(err);
+  }
   hydrated = true;
   initRuntimeUi().catch(showError);
   // Quiet startup check: a toast only when a newer release exists.

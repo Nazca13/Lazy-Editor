@@ -8,6 +8,7 @@ import { IS_ANDROID, isPhoneLayout } from './mobile.js';
 import { showError, showToast } from './toast.js';
 import { moveTabIndicator, pulseEnter } from './motion.js';
 import { ICONS } from '../assets/icons.js';
+import * as backup from './backup.js';
 import { fileIconSvg } from '../assets/file-icons.js';
 
 /** Phones: focusing pops the soft keyboard and hides the nav, so only a user tap focuses. */
@@ -115,6 +116,102 @@ export async function openFile(path, position, { quiet = false } = {}) {
   return true;
 }
 
+// ---------- Hot-exit backup (unsaved text survives the OS killing the app) ----------
+
+/** @type {Map<string, number>} last edit time per tab, so the size cap drops the oldest first */
+const touched = new Map();
+let backupTimer = 0;
+let suppressBackup = false;
+/** Only the primary window (normal launch) owns the backup key; New Window / Duplicate Workspace processes share localStorage and must not touch it. */
+let backupOwner = false;
+
+function backupStorage() {
+  if (!backupOwner) return null;
+  try {
+    return window.localStorage;
+  } catch {
+    return null; // storage blocked (private mode): backups are best effort, non-fatal
+  }
+}
+
+/** Untitled buffers always; real files only when Auto Save is off (otherwise they reach the disk). */
+function collectBackups() {
+  const autoSave = store.get('settings').autoSave;
+  const out = {};
+  for (const tab of tabs) {
+    if (!editor.isDirty(tab.path)) continue;
+    const untitled = isUntitled(tab.path);
+    if (!untitled && autoSave) continue;
+    const content = editor.getContent(tab.path);
+    if (untitled && !content) continue;
+    out[tab.path] = {
+      content,
+      base: untitled ? null : backup.hashText(editor.getSavedContent(tab.path)),
+      t: touched.get(tab.path) ?? Date.now(),
+    };
+  }
+  return out;
+}
+
+/** Snapshot of all unsaved tabs; saved/closed/discarded tabs simply drop out of it. */
+export function writeBackupNow() {
+  clearTimeout(backupTimer);
+  const storage = backupStorage();
+  if (suppressBackup || !storage) return;
+  backup.saveBackups(storage, collectBackups());
+}
+
+function scheduleBackup() {
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(writeBackupNow, 1500);
+}
+
+/** The user chose "Jangan Simpan" on quit: forget every backup and stop writing new ones. */
+function discardBackups() {
+  clearTimeout(backupTimer);
+  suppressBackup = true;
+  const storage = backupStorage();
+  if (storage) backup.saveBackups(storage, {});
+}
+
+/** Recreate unsaved tabs from the last backup. Call once, after the session restore. */
+export async function restoreBackups() {
+  backupOwner = true;
+  const storage = backupStorage();
+  if (!storage) return;
+  const entries = backup.loadBackups(storage);
+  const keys = Object.keys(entries).sort((a, b) => entries[a].t - entries[b].t);
+  if (!keys.length) return;
+  const before = getActivePath();
+  let restored = 0;
+  let skipped = 0;
+  for (const key of keys) {
+    const entry = entries[key];
+    touched.set(key, entry.t);
+    if (isUntitled(key)) {
+      if (editor.hasDocument(key)) continue;
+      untitledCounter = Math.max(untitledCounter, Number(/(\d+)$/.exec(key)?.[1]) || 0);
+      editor.openDocument(key, '');
+      tabs.push({ path: key, title: baseName(key) });
+      render();
+      setActive(key);
+      editor.replaceContent(key, entry.content);
+      restored++;
+    } else if (!(await openFile(key, undefined, { quiet: true })) || editor.isDirty(key)) {
+      skipped++;
+    } else if (backup.diskUnchanged(entry, editor.getSavedContent(key))) {
+      editor.replaceContent(key, entry.content);
+      restored++;
+    } else {
+      skipped++; // the file changed on disk since the backup: never overwrite it silently
+    }
+  }
+  if (before && editor.hasDocument(before)) await openFile(before);
+  writeBackupNow();
+  if (restored) showToast(`${restored} file yang belum disimpan dipulihkan.`);
+  if (skipped) showToast(`${skipped} file tidak dipulihkan karena isinya di disk sudah berubah.`, { type: 'warn' });
+}
+
 export function newUntitled() {
   const path = `untitled:Untitled-${++untitledCounter}`;
   editor.openDocument(path, '');
@@ -143,6 +240,7 @@ export async function saveTab(path, { auto = false } = {}) {
   try {
     await ipc.writeFile(path, editor.getContent(path));
     editor.markSaved(path);
+    scheduleBackup();
     return true;
   } catch (err) {
     showError(err);
@@ -245,6 +343,8 @@ async function saveAs(path) {
     if (tab) Object.assign(tab, { path: res.path, title: baseName(res.path) });
     if (getActivePath() === path) store.set('activePath', res.path);
     editor.markSaved(res.path);
+    touched.delete(path);
+    scheduleBackup();
     render();
     document.dispatchEvent(new CustomEvent('lazy:fs:changed', { detail: { path: res.path } }));
     return true;
@@ -282,6 +382,8 @@ export async function closeTab(path, { force = false } = {}) {
     setActive(neighbour ? neighbour.path : null);
   }
   editor.closeDocument(path);
+  touched.delete(path);
+  scheduleBackup();
   render();
   return true;
 }
@@ -309,7 +411,10 @@ export async function confirmDiscardAll() {
       { label: 'Simpan Semua', value: 'save', primary: true },
     ],
   });
-  if (choice === 'discard') return true;
+  if (choice === 'discard') {
+    discardBackups();
+    return true;
+  }
   if (choice !== 'save') return false;
   for (const tab of dirty) if (!(await saveTab(tab.path))) return false;
   return true;
@@ -319,6 +424,8 @@ export async function confirmDiscardAll() {
 export async function closeAll() {
   if (!(await confirmDiscardAll())) return false;
   for (const tab of [...tabs]) await closeTab(tab.path, { force: true });
+  suppressBackup = false; // tabs are gone: backups resume for whatever is opened next
+  scheduleBackup();
   return true;
 }
 
@@ -354,10 +461,13 @@ export function initTabs() {
   stage = document.getElementById('editor-host');
   editor.initEditor(stage, {
     onDirty: (path, dirty) => {
+      scheduleBackup();
       list.querySelector(`.tab[data-path="${CSS.escape(path)}"]`)?.classList.toggle('is-dirty', dirty);
       document.dispatchEvent(new CustomEvent('lazy:tab:dirty', { detail: { path, dirty } }));
     },
     onChange: (path) => {
+      touched.set(path, Date.now());
+      scheduleBackup();
       if (editor.isDirty(path)) scheduleAutoSave(path);
       document.dispatchEvent(new CustomEvent('lazy:doc:changed', { detail: { path } }));
     },
@@ -379,5 +489,14 @@ export function initTabs() {
   });
   window.addEventListener('resize', () => requestAnimationFrame(updateIndicator), { passive: true });
   window.addEventListener('blur', flushAutoSave);
+  // Android may kill the app right after it is backgrounded: write now, don't wait for the debounce.
+  const onHide = () => {
+    flushAutoSave();
+    writeBackupNow();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') onHide();
+  });
+  window.addEventListener('pagehide', onHide);
   render();
 }

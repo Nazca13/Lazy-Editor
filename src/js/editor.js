@@ -451,6 +451,17 @@ export function getContent(path) {
   return state.doc.sliceString(0, state.doc.length, doc.lineEnding === 'crlf' ? '\r\n' : '\n');
 }
 
+/** Text as last saved/loaded (LF endings), for the hot-exit "disk unchanged" check. */
+export function getSavedContent(path) {
+  return docs.get(path)?.savedDoc.sliceString(0) ?? '';
+}
+
+/** Replace the ACTIVE document's text as an unsaved edit (hot-exit restore). */
+export function replaceContent(path, text) {
+  if (!view || path !== activePath) return;
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text.replace(/\r\n/g, '\n') } });
+}
+
 export function markSaved(path) {
   const doc = docs.get(path);
   const state = stateOf(path);

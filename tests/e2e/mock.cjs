@@ -58,7 +58,7 @@ const mock = () => {
     settings_update: ({ settings }) => { Object.assign(currentSettings, settings); return { ...currentSettings }; },
     close_workspace: () => null,
     open_new_window: ({ folder }) => { window.__newWindows = [...(window.__newWindows ?? []), folder]; return null; },
-    startup_folder: () => null,
+    startup_folder: () => (window.__startup === undefined ? null : window.__startup),
     menu_set_auto_save: () => null,
     webrun_stdin: ({ runId, line }) => fetch(`http://127.0.0.1:8702/input/${runId}`, { method: 'POST', body: line ?? '' }).then(() => null),
     webrun_end: () => null,

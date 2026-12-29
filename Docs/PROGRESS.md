@@ -202,6 +202,11 @@
 ### 2026-12-29 (lanjutan) — v0.2.8 fase 1: tombol aksi cepat di bilah simbol HP (agent: Claude Code)
 - [x] Bilah simbol: outdent, komentar, Cari, Simpan, Gandakan baris, Hapus baris (baris yang sama, setelah ↶ ↷); label aria Indonesia. E2E ditambah.
 
+### 2026-12-29 (lanjutan) — v0.2.8 fase 2: ketikan tidak hilang di HP (agent: Claude Code)
+- [x] Saat halaman disembunyikan (`visibilitychange`/`pagehide`): file asli yang dirty langsung disimpan (jika Auto Save aktif) dan cadangan ditulis seketika. Auto Save default sudah `true` di `settings.rs` dan `settings-ui.js`/`store.js` (konsisten).
+- [x] Hot exit: `backup.js` (murni, storage disuntikkan, batas 2 MB, buang tertua) + `localStorage` satu kunci; buffer Untitled dan file asli dirty (hanya bila Auto Save mati, dipulihkan hanya bila isi disk belum berubah) dipulihkan saat start dengan toast. Cadangan hilang saat disimpan/ditutup/dibuang.
+- [~] Belum diuji di HP asli (dimatikan OS saat latar belakang). Dua jendela desktop berbagi satu kunci localStorage.
+
 ## Log Keputusan Cepat (Decision Log)
 | Tanggal | Keputusan | Alasan |
 |---|---|---|
